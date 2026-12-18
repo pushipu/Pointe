@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Package & Publish macOS Release
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version from tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Run headless verification
+        run: make test-headless
+
+      - name: Build universal DMG & ZIP
+        env:
+          POINTE_VERSION: ${{ steps.meta.outputs.version }}
+          POINTE_BUILD: ${{ github.run_number }}
+          POINTE_SIGN_IDENTITY: "-"
+        run: |
+          make dmg-universal
+          dist/Pointe.app/Contents/MacOS/Pointe --check-standalone
+          file dist/Pointe.app/Contents/MacOS/Pointe
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Pointe ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/Pointe-*.dmg
+            dist/Pointe-*.dmg.sha256
+            dist/Pointe-*.zip
+            dist/Pointe-*.zip.sha256

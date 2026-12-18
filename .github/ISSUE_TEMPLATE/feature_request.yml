@@ -1,0 +1,17 @@
+name: Feature or Cursor Pack Idea
+description: Suggest a new feature, effect tweak, translation, or seasonal cursor pack.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Describe your idea
+      description: What would you like to see in Pointe?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Why would it be helpful?
+      description: Any visual references, motion feel notes, or use cases.

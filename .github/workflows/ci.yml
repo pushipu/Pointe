@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-headless:
+    name: Build & Test (macOS)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          sw_vers
+          swift --version
+
+      - name: Run headless test suite
+        run: make test-headless
+
+      - name: Build release app (ad-hoc)
+        run: make dist
+
+      - name: Verify release bundle standalone checks
+        run: dist/Pointe.app/Contents/MacOS/Pointe --check-standalone
