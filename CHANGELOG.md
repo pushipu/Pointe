@@ -4,6 +4,11 @@ All notable changes to **Pointe** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+- **macOS 27 (Tahoe+) screenshot overlay lockup:** Fixed an issue where trails, sparks, Shake-to-Locate radar waves, and magic gestures could stop rendering indefinitely after taking a screenshot and dragging its floating thumbnail. On macOS 27, `com.apple.screencaptureui` can remain resident in the background with a fullscreen invisible thumbnail-container window at `kCGMainMenuWindowLevel` (`layer 24`); `ScreenCaptureSuppressionPolicy` now ignores that idle background container while continuing to suppress overlays during genuine interactive captures (`/usr/sbin/screencapture`, active `screencaptureui`, `Cmd+Shift+5` HUD `layer >= 25`, fullscreen capture overlays `layer >= 1000`, and compact window highlights).
+
 ## [1.0.0] - 2026-12-18
 
 Initial public release of **Pointe** — living animated cursors and kinetic 120 Hz light effects for macOS 14.2+.

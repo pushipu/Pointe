@@ -70,10 +70,11 @@ final class MBScreenCaptureObserver {
             isProbeInFlight = true
             let generation = probeGeneration
             let ownPID = ProcessInfo.processInfo.processIdentifier
+            let frontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1
             let grace = launchGraceUntil
             probeQueue.async { [weak self] in
                 guard let self else { return }
-                let descriptors = self.elevatedOnScreenWindows(excludingPID: ownPID)
+                let descriptors = self.elevatedOnScreenWindows(excludingPID: ownPID, frontmostPID: frontmostPID)
                 let probeNow = ProcessInfo.processInfo.systemUptime
                 let active = ScreenCaptureSuppressionPolicy.shouldSuppress(
                     windows: descriptors,
@@ -125,7 +126,8 @@ final class MBScreenCaptureObserver {
         }
     }
 
-    private func elevatedOnScreenWindows(excludingPID ownPID: Int32) -> [ScreenCaptureSuppressionPolicy.WindowDescriptor] {
+    private func elevatedOnScreenWindows(excludingPID ownPID: Int32,
+                                         frontmostPID: Int32) -> [ScreenCaptureSuppressionPolicy.WindowDescriptor] {
         guard let records = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                        kCGNullWindowID) as? [[String: Any]] else {
             return []
@@ -159,7 +161,8 @@ final class MBScreenCaptureObserver {
                 executableName: meta.execName,
                 layer: layer,
                 frame: frame,
-                alpha: alpha
+                alpha: alpha,
+                ownerIsActive: pid == frontmostPID
             ))
         }
         return results

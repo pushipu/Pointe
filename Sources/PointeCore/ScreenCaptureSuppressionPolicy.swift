@@ -14,6 +14,7 @@ public enum ScreenCaptureSuppressionPolicy {
         public let layer: Int
         public let frame: CGRect
         public let alpha: Double
+        public let ownerIsActive: Bool
 
         public init(ownerPID: Int32,
                     ownerName: String,
@@ -21,7 +22,8 @@ public enum ScreenCaptureSuppressionPolicy {
                     executableName: String?,
                     layer: Int,
                     frame: CGRect,
-                    alpha: Double) {
+                    alpha: Double,
+                    ownerIsActive: Bool = true) {
             self.ownerPID = ownerPID
             self.ownerName = ownerName
             self.bundleIdentifier = bundleIdentifier
@@ -29,6 +31,7 @@ public enum ScreenCaptureSuppressionPolicy {
             self.layer = layer
             self.frame = frame
             self.alpha = alpha
+            self.ownerIsActive = ownerIsActive
         }
     }
 
@@ -152,9 +155,14 @@ public enum ScreenCaptureSuppressionPolicy {
         if isSystemScreenshotApp(bundleIdentifier: window.bundleIdentifier,
                                  executableName: window.executableName,
                                  ownerName: window.ownerName) {
-            // Any elevated on-screen window owned by Apple's on-demand screenshot daemon
-            // (selection overlay, camera window-picker highlight of any size, event catcher,
-            // Cmd+Shift+5 HUD) suppresses decorative cursor overlays; normal layer-0 markup windows do not.
+            if isIdleScreenshotUIContainer(window) {
+                return false
+            }
+            // Active elevated on-screen windows owned by Apple's screenshot tools
+            // (CLI `screencapture`, active `screencaptureui`, `Cmd+Shift+5` HUD `layer >= 25`,
+            // fullscreen capture/event-catcher `layer >= 1000`, or compact camera highlights)
+            // suppress decorative cursor overlays; normal layer-0 markup windows and idle
+            // background `layer <= 24` thumbnail containers do not.
             return true
         }
 
@@ -168,6 +176,32 @@ public enum ScreenCaptureSuppressionPolicy {
         }
 
         return false
+    }
+
+    /// True for Apple's persistent `screencaptureui` daemon (distinct from ephemeral CLI `/usr/sbin/screencapture`).
+    private static func isScreenshotUIDaemon(bundleIdentifier: String?,
+                                             executableName: String?) -> Bool {
+        if let bid = bundleIdentifier?.lowercased(), bid == "com.apple.screencaptureui" {
+            return true
+        }
+        if let exec = executableName?.lowercased(), exec == "screencaptureui" {
+            return true
+        }
+        return false
+    }
+
+    /// On macOS 27 (Tahoe+), `com.apple.screencaptureui` can remain resident in the background
+    /// (`ownerIsActive == false`) for hours after dragging or dismissing a screenshot thumbnail,
+    /// leaving a fullscreen invisible thumbnail-container window on screen at `kCGMainMenuWindowLevel`
+    /// (`layer <= 24`). Genuine interactive capture sessions run under CLI `screencapture`, activate
+    /// `screencaptureui`, show `layer >= 25` overlays/HUD bars, or draw compact highlight boxes.
+    private static func isIdleScreenshotUIContainer(_ window: WindowDescriptor) -> Bool {
+        isScreenshotUIDaemon(bundleIdentifier: window.bundleIdentifier,
+                             executableName: window.executableName)
+            && !window.ownerIsActive
+            && window.layer <= 24
+            && window.frame.width >= 800
+            && window.frame.height >= 500
     }
 
     public static func shouldSuppress(windows: [WindowDescriptor],

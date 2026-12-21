@@ -11,9 +11,11 @@ final class ScreenCaptureSuppressionPolicyTests: XCTestCase {
                         exec: String? = "screencaptureui",
                         layer: Int = 1000,
                         frame: CGRect = CGRect(x: 0, y: 0, width: 1512, height: 982),
-                        alpha: Double = 1.0) -> ScreenCaptureSuppressionPolicy.WindowDescriptor {
+                        alpha: Double = 1.0,
+                        ownerIsActive: Bool = true) -> ScreenCaptureSuppressionPolicy.WindowDescriptor {
         .init(ownerPID: pid, ownerName: owner, bundleIdentifier: bundleID,
-              executableName: exec, layer: layer, frame: frame, alpha: alpha)
+              executableName: exec, layer: layer, frame: frame, alpha: alpha,
+              ownerIsActive: ownerIsActive)
     }
 
     func testSuppressesForNativeScreencaptureUIFullscreenAndToolbar() {
@@ -113,5 +115,80 @@ final class ScreenCaptureSuppressionPolicyTests: XCTestCase {
         let systemEventCatcher = window(alpha: 0.0)
         XCTAssertTrue(ScreenCaptureSuppressionPolicy.shouldSuppress(
             windows: [systemEventCatcher], ownPID: ownPID, launchGraceUntil: 0, now: 10))
+    }
+
+    func testDoesNotSuppressForIdleMacOS27ScreencaptureUILayer24ThumbnailContainer() {
+        // Exact signature left resident on macOS 27 after dragging a screenshot thumbnail:
+        // inactive com.apple.screencaptureui holding a fullscreen layer-24 (kCGMainMenuWindowLevel) container.
+        let idleGhost = window(
+            owner: "Снимок экрана",
+            bundleID: "com.apple.screencaptureui",
+            exec: "screencaptureui",
+            layer: 24,
+            frame: CGRect(x: 0, y: 0, width: 1496, height: 967),
+            alpha: 1.0,
+            ownerIsActive: false
+        )
+        XCTAssertFalse(
+            ScreenCaptureSuppressionPolicy.shouldSuppress(
+                windows: [idleGhost], ownPID: ownPID, launchGraceUntil: 0, now: 10
+            ),
+            "Idle background screencaptureui layer-24 fullscreen container must not lock overlays off"
+        )
+
+        // When Cmd+Shift+5 is actually active, either screencaptureui is frontmost OR it presents
+        // a toolbar (layer 25) / capture overlay (layer 1000) alongside the container.
+        let activeLayer24 = window(
+            owner: "Снимок экрана",
+            bundleID: "com.apple.screencaptureui",
+            exec: "screencaptureui",
+            layer: 24,
+            frame: CGRect(x: 0, y: 0, width: 1496, height: 967),
+            alpha: 1.0,
+            ownerIsActive: true
+        )
+        XCTAssertTrue(ScreenCaptureSuppressionPolicy.shouldSuppress(
+            windows: [activeLayer24], ownPID: ownPID, launchGraceUntil: 0, now: 10
+        ))
+
+        let inactiveHudBar = window(
+            owner: "Снимок экрана",
+            bundleID: "com.apple.screencaptureui",
+            exec: "screencaptureui",
+            layer: 25,
+            frame: CGRect(x: 500, y: 80, width: 520, height: 68),
+            alpha: 1.0,
+            ownerIsActive: false
+        )
+        XCTAssertTrue(ScreenCaptureSuppressionPolicy.shouldSuppress(
+            windows: [idleGhost, inactiveHudBar], ownPID: ownPID, launchGraceUntil: 0, now: 10
+        ))
+
+        let inactiveCaptureOverlay = window(
+            owner: "Снимок экрана",
+            bundleID: "com.apple.screencaptureui",
+            exec: "screencaptureui",
+            layer: 1000,
+            frame: CGRect(x: 0, y: 0, width: 1496, height: 967),
+            alpha: 0.0,
+            ownerIsActive: false
+        )
+        XCTAssertTrue(ScreenCaptureSuppressionPolicy.shouldSuppress(
+            windows: [idleGhost, inactiveCaptureOverlay], ownPID: ownPID, launchGraceUntil: 0, now: 10
+        ))
+
+        // Ephemeral CLI `/usr/sbin/screencapture` (Cmd+Shift+4) still suppresses even if not frontmost.
+        let cliCapture = window(
+            owner: "screencapture",
+            bundleID: nil,
+            exec: "screencapture",
+            layer: 24,
+            frame: CGRect(x: 0, y: 0, width: 1496, height: 967),
+            alpha: 1.0,
+            ownerIsActive: false
+        )
+        XCTAssertTrue(ScreenCaptureSuppressionPolicy.shouldSuppress(
+            windows: [cliCapture], ownPID: ownPID, launchGraceUntil: 0, now: 10
+        ))
     }
 }
