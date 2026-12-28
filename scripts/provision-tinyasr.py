@@ -44,11 +44,15 @@ def gunzip_file(src: Path, dst: Path) -> None:
     tmp.replace(dst)
 
 
-def ensure_upstream_checkout(repo_url: str, commit: str, cache_dir: Path) -> Path:
+def ensure_upstream_checkout(repo_url: str, commit: str, cache_dir: Path, required_model_paths: list[str]) -> Path:
     cache_dir = cache_dir.expanduser().resolve()
     if not (cache_dir / ".git").exists():
         cache_dir.parent.mkdir(parents=True, exist_ok=True)
         run(["git", "clone", "--filter=blob:none", "--no-checkout", repo_url, str(cache_dir)])
+    # Use sparse-checkout so git only fetches Rust source + required support/default model files
+    # instead of downloading all 37 upstream language models (~1.6 GB).
+    sparse_patterns = ["/*", "!/models/*"] + [f"/{p.lstrip('/')}" for p in required_model_paths]
+    run(["git", "sparse-checkout", "set", "--no-cone", *sparse_patterns], cwd=cache_dir)
     current = ""
     try:
         current = capture(["git", "rev-parse", "HEAD"], cwd=cache_dir)
@@ -93,8 +97,11 @@ def verify_dylib(dylib_path: Path, expected_abi: int, required_symbols: list[str
             raise RuntimeError(f"{dylib_path} missing expected arch '{arch}': {lipo_info}")
 
     otool_out = capture(["otool", "-L", str(dylib_path)])
-    for line in otool_out.splitlines()[1:]:
-        dep = line.strip().split(" ", 1)[0]
+    for line in otool_out.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.endswith(":"):
+            continue
+        dep = stripped.split(" ", 1)[0]
         if dep and dep != "@rpath/libtinyasr.dylib" and not dep.startswith("/usr/lib/"):
             raise RuntimeError(f"Unexpected non-system dynamic dependency in {dylib_path}: {dep}")
 
@@ -182,7 +189,10 @@ def main() -> int:
                 if actual != dm["sha256"]:
                     raise RuntimeError(f"SHA-256 mismatch for {dst_m}: {actual} != {dm['sha256']}")
     else:
-        src_dir = ensure_upstream_checkout(repo_url, commit, args.cache_dir)
+        required_paths = [meta["sourcePath"] for meta in manifest["supportFiles"].values()]
+        if not args.runtime_only:
+            required_paths.append(manifest["defaultModel"]["sourcePath"])
+        src_dir = ensure_upstream_checkout(repo_url, commit, args.cache_dir, required_paths)
 
         with tempfile.TemporaryDirectory(prefix="pointe-tinyasr-build-") as tmp:
             tmp_dir = Path(tmp)
