@@ -743,9 +743,9 @@ if let snapIdx = CommandLine.arguments.firstIndex(of: "--render-snapshots"),
             }
         }
 
-        AppLocalization.shared.configure(preference: .ru)
-        PointeDictationHUD.renderVisualAudit(to: outDir.appendingPathComponent("dictation-hud-audit.png"))
-        PointeDictationHUD.renderPackHarmonizationAudit(to: outDir.appendingPathComponent("dictation-hud-packs-audit.png"))
+        AppLocalization.shared.configure(preference: .en)
+        PointeDictationHUD.renderVisualAudit(to: outDir.appendingPathComponent("dictation-hud-audit.png"), language: .en)
+        PointeDictationHUD.renderPackHarmonizationAudit(to: outDir.appendingPathComponent("dictation-hud-packs-audit.png"), language: .en)
         AppLocalization.shared.configure(preference: .system)
     }
     exit(0)

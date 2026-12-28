@@ -610,7 +610,22 @@ final class PointeDictationHUD {
 
     /// Renders all three Metal HUD styles (Pocket Recorder, Ink & Slip, Studio Aperture) across
     /// dark & light desktop backdrops in full 3-line, inline whisper, and toast states.
-    static func renderVisualAudit(to outURL: URL) {
+    static func renderVisualAudit(to outURL: URL, language: AppLanguage = .en) {
+        let isRussian = language == .ru
+        let badge = isRussian ? "RU" : "EN"
+        let fullCommitted = isRussian
+            ? "Если курсор не в текстовом поле, Pointe мягко выводит последние три строки рядом с указателем и бережно сохраняет характер материала,"
+            : "Outside a text field, Pointe shows your last three lines beside the pointer while keeping each material authentic,"
+        let fullOpen = isRussian
+            ? "а цветовые акценты подстраиваются под выбранный курсор"
+            : "and harmonizing its accents with your active cursor"
+        let inlineSample = isRussian
+            ? "текст печатается прямо в поле"
+            : "typing straight into the active field"
+        let toastSample = isRussian
+            ? "Скопировано в буфер · 284 симв."
+            : "Copied to clipboard · 184 chars"
+
         let pack = BuiltinCursorPacks.pack(id: "builtin.winter_pine")
         let theme = pack.map { CursorTrailTheme.extract(from: $0) } ?? .defaultNeon
         let styles: [DictationHUDStyle] = [.pocketRecorder, .inkAndSlip, .studioAperture]
@@ -645,13 +660,13 @@ final class PointeDictationHUD {
                 m1.style = style
                 m1.mode = .listening(handsFree: true)
                 m1.deliveryMode = .cursorCardToClipboard
-                m1.languageBadge = "RU"
+                m1.languageBadge = badge
                 m1.activePack = pack
                 m1.trailTheme = theme
                 m1.dynamics = .samplePreviewState(seedPhase: 1.4 + Double(rowIndex) * 0.7)
                 m1.snapshotMode = true
-                m1.committedText = "Если курсор не в текстовом поле, Pointe мягко выводит последние три строки рядом с указателем и бережно сохраняет характер материала,"
-                m1.openText = "а цветовые акценты подстраиваются под выбранный курсор"
+                m1.committedText = fullCommitted
+                m1.openText = fullOpen
                 m1.totalCharacterCount = m1.committedText.count + m1.openText.count + 1
                 let h1 = NSHostingView(rootView: PointeDictationHUDView(model: m1, onStop: {}, onCancel: {})
                     .environment(\.colorScheme, scheme))
@@ -669,12 +684,12 @@ final class PointeDictationHUD {
                 m2.style = style
                 m2.mode = .listening(handsFree: false)
                 m2.deliveryMode = .streamingIntoField
-                m2.languageBadge = "RU"
+                m2.languageBadge = badge
                 m2.activePack = pack
                 m2.trailTheme = theme
                 m2.dynamics = .samplePreviewState(seedPhase: 2.1 + Double(rowIndex))
                 m2.snapshotMode = true
-                m2.openText = "текст печатается прямо в поле"
+                m2.openText = inlineSample
                 let h2 = NSHostingView(rootView: PointeDictationHUDView(model: m2, onStop: {}, onCancel: {})
                     .environment(\.colorScheme, scheme))
                 h2.appearance = appearance
@@ -689,8 +704,8 @@ final class PointeDictationHUD {
                 // 3) Completion toast
                 let m3 = PointeDictationHUDModel()
                 m3.style = style
-                m3.mode = .success("Скопировано в буфер · 284 симв.")
-                m3.languageBadge = "RU"
+                m3.mode = .success(toastSample)
+                m3.languageBadge = badge
                 m3.activePack = pack
                 m3.trailTheme = theme
                 m3.snapshotMode = true
@@ -712,7 +727,8 @@ final class PointeDictationHUD {
 
     /// Renders cursor-pack color harmonization across 4 contrasting packs (Winter Pine, Frost Crystal,
     /// Midnight Sparkler, Peppermint Swirl) for all 3 HUD styles to verify material preservation.
-    static func renderPackHarmonizationAudit(to outURL: URL) {
+    static func renderPackHarmonizationAudit(to outURL: URL, language: AppLanguage = .en) {
+        let isRussian = language == .ru
         let packIDs = [
             "builtin.winter_pine",
             "builtin.frost_crystal",
@@ -743,13 +759,17 @@ final class PointeDictationHUD {
                 m.style = style
                 m.mode = .listening(handsFree: true)
                 m.deliveryMode = .cursorCardToClipboard
-                m.languageBadge = "RU"
+                m.languageBadge = isRussian ? "RU" : "EN"
                 m.activePack = pack
                 m.trailTheme = theme
                 m.dynamics = .samplePreviewState(seedPhase: 1.1 + Double(rowIdx) * 0.6)
                 m.snapshotMode = true
-                m.committedText = "\(pack?.name ?? packID): физический материал корпуса, бумаги и оптики сохраняется неизменным,"
-                m.openText = "а акценты гармонируют с палитрой курсора"
+                m.committedText = isRussian
+                    ? "\(pack?.name ?? packID): физический материал корпуса, бумаги и оптики сохраняется неизменным,"
+                    : "\(pack?.name ?? packID): chassis, archival paper, and smoked glass stay authentic,"
+                m.openText = isRussian
+                    ? "а акценты гармонируют с палитрой курсора"
+                    : "while subtle accents harmonize with your cursor palette"
                 m.totalCharacterCount = m.committedText.count + m.openText.count + 1
 
                 let h = NSHostingView(rootView: PointeDictationHUDView(model: m, onStop: {}, onCancel: {})

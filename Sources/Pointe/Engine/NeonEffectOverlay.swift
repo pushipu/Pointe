@@ -1317,7 +1317,7 @@ final class MBNeonEffectOverlay {
                         phase: 1.4, hueShift: 0.25, visibility: 1.0, panelMoved: true)
             tile.addSubview(view)
 
-            let label = NSTextField(labelWithString: light ? "Тряска: объёмный свет (светлый фон)" : "Тряска: объёмные потоки + вспышка")
+            let label = NSTextField(labelWithString: light ? "Shake to Locate · Light Backdrop" : "Shake to Locate · Dark Backdrop")
             label.font = .systemFont(ofSize: 11, weight: .medium)
             label.textColor = light ? .black : .white
             label.alignment = .center
