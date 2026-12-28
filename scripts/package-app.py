@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -35,7 +36,50 @@ def sha256_file(path: Path) -> str:
     return digest
 
 
-def build_app(config: str, version: str | None, build_num: str | None, bundle_id: str | None, identity: str, make_dmg: bool, make_zip: bool, skip_build: bool, universal: bool = False):
+def bundle_tinyasr_assets(contents: Path, runtime_only: bool, identity: str) -> bool:
+    manifest_path = ROOT / "assets" / "tinyasr" / "manifest.json"
+    if not manifest_path.is_file():
+        return False
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    version = manifest.get("version", "")
+    src_dir = ROOT / "assets" / "tinyasr" / version
+    dylib_src = src_dir / "libtinyasr.dylib"
+    if not dylib_src.is_file():
+        print("Note: assets/tinyasr not provisioned; packaging Pointe.app without bundled tinyasr runtime.")
+        return False
+
+    frameworks = contents / "Frameworks"
+    tinyasr_res = contents / "Resources" / "tinyasr"
+    frameworks.mkdir(parents=True, exist_ok=True)
+    tinyasr_res.mkdir(parents=True, exist_ok=True)
+
+    dylib_dst = frameworks / "libtinyasr.dylib"
+    shutil.copy2(dylib_src, dylib_dst)
+
+    # Sign embedded dylib before outer bundle signing so hardened runtime validation succeeds.
+    sign_dylib = ["codesign", "--force", "--sign", identity]
+    if identity != "-":
+        sign_dylib += ["--options", "runtime", "--timestamp"]
+    sign_dylib.append(str(dylib_dst))
+    run(*sign_dylib)
+
+    bundled_files = ["libtinyasr.dylib"]
+    for name in ("silero_vad.onnx", "tinypar.tpar"):
+        src = src_dir / name
+        if src.is_file():
+            shutil.copy2(src, tinyasr_res / name)
+            bundled_files.append(name)
+
+    if not runtime_only:
+        for tzf in sorted(src_dir.glob("*.tzf")):
+            shutil.copy2(tzf, tinyasr_res / tzf.name)
+            bundled_files.append(tzf.name)
+
+    print(f"Embedded tinyasr {version}: {', '.join(bundled_files)}")
+    return True
+
+
+def build_app(config: str, version: str | None, build_num: str | None, bundle_id: str | None, identity: str, make_dmg: bool, make_zip: bool, skip_build: bool, universal: bool = False, runtime_only_asr: bool = False):
     swift_flags = ["swift", "build", "--disable-sandbox", "-c", config]
     if universal:
         swift_flags += ["--arch", "arm64", "--arch", "x86_64"]
@@ -82,9 +126,12 @@ def build_app(config: str, version: str | None, build_num: str | None, bundle_id
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
         (contents / "PkgInfo").write_bytes(b"APPL????")
 
-        # Sign application bundle (ad-hoc "-" for local builds, Developer ID + hardened runtime when provided)
+        bundle_tinyasr_assets(contents, runtime_only=runtime_only_asr, identity=identity)
+
+        # Sign application bundle (ad-hoc "-" for local builds, Developer ID + hardened runtime when provided).
+        # libtinyasr.dylib is signed explicitly inside bundle_tinyasr_assets so app entitlements never leak onto it.
         entitlements = RESOURCES / "Pointe.entitlements"
-        sign_cmd = ["codesign", "--force", "--deep", "--sign", identity]
+        sign_cmd = ["codesign", "--force", "--sign", identity]
         if identity != "-":
             sign_cmd += ["--options", "runtime", "--timestamp", "--entitlements", str(entitlements)]
         sign_cmd.append(str(staged))
@@ -137,8 +184,9 @@ def main() -> int:
     parser.add_argument("--zip", action="store_true")
     parser.add_argument("--skip-build", action="store_true")
     parser.add_argument("--universal", action="store_true", help="Build a universal arm64 + x86_64 binary.")
+    parser.add_argument("--runtime-only-asr", action="store_true", help="Embed libtinyasr.dylib + VAD + tinypar without bundling .tzf language packs.")
     args = parser.parse_args()
-    build_app(args.config, args.version, args.build, args.bundle_id, args.identity, args.dmg, args.zip, args.skip_build, args.universal)
+    build_app(args.config, args.version, args.build, args.bundle_id, args.identity, args.dmg, args.zip, args.skip_build, args.universal, args.runtime_only_asr)
     return 0
 
 

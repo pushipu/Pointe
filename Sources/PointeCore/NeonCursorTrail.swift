@@ -36,14 +36,22 @@ public struct NeonCursorTrail: Equatable {
         public let timestamp: TimeInterval
         public let lifetime: TimeInterval
         public let intensity: CGFloat
+        /// Monotonic cumulative path distance (points) from the start of the current stroke.
+        /// Remains immutable as older tail nodes are pruned so world-space wave features stay anchored.
+        public let distance: CGFloat
+        /// Frozen lateral weave amplitude multiplier (`0...1`) captured at the moment this node was painted.
+        public let weaveStrength: CGFloat
 
         public init(position: CGPoint, edge: [CGPoint], timestamp: TimeInterval,
-                    lifetime: TimeInterval, intensity: CGFloat) {
+                    lifetime: TimeInterval, intensity: CGFloat,
+                    distance: CGFloat = 0, weaveStrength: CGFloat = 0) {
             self.position = position
             self.edge = edge
             self.timestamp = timestamp
             self.lifetime = lifetime
             self.intensity = intensity
+            self.distance = distance
+            self.weaveStrength = weaveStrength
         }
 
         public func remainingFraction(at now: TimeInterval) -> Double {
@@ -57,12 +65,19 @@ public struct NeonCursorTrail: Equatable {
         public let edge: [CGPoint]
         public let alpha: CGFloat
         public let arcFraction: CGFloat
+        /// Optional immutable world path distance from stroke start (used to anchor wave crests in space).
+        public let distance: CGFloat?
+        /// Optional frozen deposit-time weave strength (`0...1`) so painted waves fade in place without collapsing.
+        public let weaveStrength: CGFloat?
 
-        public init(offset: CGPoint, edge: [CGPoint], alpha: CGFloat, arcFraction: CGFloat) {
+        public init(offset: CGPoint, edge: [CGPoint], alpha: CGFloat, arcFraction: CGFloat,
+                    distance: CGFloat? = nil, weaveStrength: CGFloat? = nil) {
             self.offset = offset
             self.edge = edge
             self.alpha = alpha
             self.arcFraction = arcFraction
+            self.distance = distance
+            self.weaveStrength = weaveStrength
         }
     }
 
@@ -104,6 +119,7 @@ public struct NeonCursorTrail: Equatable {
     private var lastPhysicsTime: TimeInterval?
     private var lastInstantSpeed: CGFloat = 0
     private var lastEdge: [CGPoint] = []
+    private var totalTravelDistance: CGFloat = 0
 
     public init() {}
 
@@ -118,6 +134,7 @@ public struct NeonCursorTrail: Equatable {
         accelerationBoost = 0
         lastInstantSpeed = 0
         lastEdge.removeAll()
+        totalTravelDistance = 0
     }
 
     public mutating func record(position: CGPoint, edge: [CGPoint], visibleFrame: CGRect,
@@ -148,6 +165,7 @@ public struct NeonCursorTrail: Equatable {
                 smoothedVelocity = .zero
                 accelerationBoost = 0
                 lastInstantSpeed = 0
+                totalTravelDistance = 0
                 return
             }
         }
@@ -169,6 +187,7 @@ public struct NeonCursorTrail: Equatable {
             smoothedVelocity = .zero
             accelerationBoost = 0
             lastInstantSpeed = 0
+            totalTravelDistance = 0
             return
         }
 
@@ -212,10 +231,13 @@ public struct NeonCursorTrail: Equatable {
         let t2 = now
         let lifetime = currentLifetime()
         let intensity = currentIntensity()
+        let weaveStrength = currentWeaveStrength()
 
         if nodes.isEmpty {
+            totalTravelDistance = 0
             nodes.append(Node(position: p1, edge: activeEdge, timestamp: t1,
-                              lifetime: lifetime, intensity: intensity))
+                              lifetime: lifetime, intensity: intensity,
+                              distance: 0, weaveStrength: weaveStrength))
         }
 
         let steps = max(1, Int(ceil(distance / Self.nodeSpacing)))
@@ -237,8 +259,11 @@ public struct NeonCursorTrail: Equatable {
             } else {
                 nodeEdge = activeEdge
             }
+            let prevPoint = nodes.last?.position ?? p1
+            totalTravelDistance += hypot(point.x - prevPoint.x, point.y - prevPoint.y)
             nodes.append(Node(position: point, edge: nodeEdge, timestamp: sampleTime,
-                              lifetime: lifetime, intensity: intensity))
+                              lifetime: lifetime, intensity: intensity,
+                              distance: totalTravelDistance, weaveStrength: weaveStrength))
         }
 
         anchors.append(Anchor(position: position, timestamp: now))
@@ -300,6 +325,7 @@ public struct NeonCursorTrail: Equatable {
             smoothedVelocity = .zero
             accelerationBoost = 0
             lastInstantSpeed = 0
+            totalTravelDistance = 0
             return
         }
         if dt > 0 {
@@ -346,7 +372,14 @@ public struct NeonCursorTrail: Equatable {
             let intensity = node.intensity * 0.4 + latestIntensity * 0.6
             let alpha = max(0, min(1, ageFactor * arcTaper * intensity))
             let offset = CGPoint(x: node.position.x - origin.x, y: node.position.y - origin.y)
-            result.append(RenderPoint(offset: offset, edge: node.edge, alpha: alpha, arcFraction: arcFraction))
+            result.append(RenderPoint(
+                offset: offset,
+                edge: node.edge,
+                alpha: alpha,
+                arcFraction: arcFraction,
+                distance: node.distance,
+                weaveStrength: node.weaveStrength
+            ))
         }
         return result
     }
@@ -409,6 +442,12 @@ public struct NeonCursorTrail: Equatable {
         let normalized = max(0, min(1, (smoothedSpeed - 40) / 2000))
         let boosted = min(1, normalized * 0.8 + accelerationBoost * 0.35)
         return Self.minIntensity + (Self.maxIntensity - Self.minIntensity) * boosted
+    }
+
+    /// Smooth deposit-time weave intensity (`0` during calm/everyday motion, ramping softly to `1` on fast sweeps).
+    private func currentWeaveStrength() -> CGFloat {
+        let raw = max(0, min(1, (smoothedSpeed - 800) / 1450 + accelerationBoost * 0.45))
+        return raw * raw * (3 - 2 * raw)
     }
 
     private mutating func prune(now: TimeInterval) {

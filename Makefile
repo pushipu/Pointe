@@ -1,19 +1,21 @@
-.PHONY: build build-release test test-l10n test-headless icon dist dist-universal dmg dmg-universal notarize install clean help
+.PHONY: build build-release test test-l10n test-headless icon provision-tinyasr provision-tinyasr-universal dist dist-universal dmg dmg-universal notarize install clean help
 
 help:
-	@echo "build          — compile debug Pointe binary"
-	@echo "build-release  — compile release Pointe binary"
-	@echo "test           — run PointeCore SwiftPM unit tests"
-	@echo "test-l10n      — verify key & format-specifier parity across all 14 locales"
-	@echo "test-headless  — run test-l10n, SwiftPM tests, and isolated --check-standalone"
-	@echo "icon           — regenerate Resources/AppIcon.icns from Resources/AppIcon-source.png"
-	@echo "dist           — build and sign dist/Pointe.app for host arch (POINTE_SIGN_IDENTITY or ad-hoc '-')"
-	@echo "dist-universal — build and sign universal (arm64 + x86_64) dist/Pointe.app"
-	@echo "dmg            — build dist/Pointe.app, dist/Pointe-<ver>.dmg, and .zip + .sha256"
-	@echo "dmg-universal  — build universal (arm64 + x86_64) .app, .dmg, .zip + .sha256"
-	@echo "notarize       — submit & staple dist/Pointe.app (requires NOTARY_PROFILE)"
-	@echo "install        — copy dist/Pointe.app into /Applications/Pointe.app"
-	@echo "clean          — remove .build and dist"
+	@echo "build                       — compile debug Pointe binary"
+	@echo "build-release               — compile release Pointe binary"
+	@echo "test                        — run PointeCore SwiftPM unit tests"
+	@echo "test-l10n                   — verify key & format-specifier parity across all 14 locales"
+	@echo "test-headless               — run test-l10n, SwiftPM tests, and isolated --check-standalone"
+	@echo "icon                        — regenerate Resources/AppIcon.icns from Resources/AppIcon-source.png"
+	@echo "provision-tinyasr           — build host-arch libtinyasr.dylib + VAD + tinypar + default en-ru-uk model"
+	@echo "provision-tinyasr-universal — build universal (arm64 + x86_64) libtinyasr.dylib + VAD + tinypar"
+	@echo "dist                        — build and sign dist/Pointe.app for host arch (POINTE_SIGN_IDENTITY or ad-hoc '-')"
+	@echo "dist-universal              — build and sign universal (arm64 + x86_64) dist/Pointe.app"
+	@echo "dmg                         — build dist/Pointe.app, dist/Pointe-<ver>.dmg, and .zip + .sha256"
+	@echo "dmg-universal               — build universal (arm64 + x86_64) .app, .dmg, .zip + .sha256"
+	@echo "notarize                    — submit & staple dist/Pointe.app (requires NOTARY_PROFILE)"
+	@echo "install                     — copy dist/Pointe.app into /Applications/Pointe.app"
+	@echo "clean                       — remove .build and dist"
 
 build:
 	swift build --disable-sandbox --jobs 2
@@ -32,6 +34,12 @@ test-headless: test-l10n build test
 
 icon:
 	python3 scripts/make-icon.py
+
+provision-tinyasr:
+	python3 scripts/provision-tinyasr.py
+
+provision-tinyasr-universal:
+	python3 scripts/provision-tinyasr.py --universal --runtime-only
 
 dist:
 	python3 scripts/package-app.py --config release

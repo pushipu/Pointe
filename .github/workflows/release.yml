@@ -35,15 +35,21 @@ jobs:
       - name: Run headless verification
         run: make test-headless
 
+      - name: Provision universal tinyasr runtime (arm64 + x86_64)
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          make provision-tinyasr-universal
+
       - name: Build universal DMG & ZIP
         env:
           POINTE_VERSION: ${{ steps.meta.outputs.version }}
           POINTE_BUILD: ${{ github.run_number }}
           POINTE_SIGN_IDENTITY: "-"
         run: |
-          make dmg-universal
+          python3 scripts/package-app.py --config release --universal --runtime-only-asr --dmg --zip
           dist/Pointe.app/Contents/MacOS/Pointe --check-standalone
           file dist/Pointe.app/Contents/MacOS/Pointe
+          file dist/Pointe.app/Contents/Frameworks/libtinyasr.dylib
           ls -lh dist/
 
       - name: Publish GitHub Release

@@ -127,6 +127,79 @@ final class NeonLightEffectsTests: XCTestCase {
                       "Slow everyday cursor movement must not spawn weaving strands")
     }
 
+    func testWorldAnchoredBraidedFilamentsStayStationaryWhileCursorMovesAndFades() {
+        var trail = NeonCursorTrail()
+        let edge = [CGPoint(x: -10, y: 0), CGPoint(x: 10, y: 0)]
+        let dt = 1.0 / 60.0
+
+        // Fast horizontal sweep from x=100 to x=460 (~2400 pt/s, 9 steps of 40 pt)
+        var t = 1.0
+        for step in 0...9 {
+            trail.record(position: CGPoint(x: 100 + CGFloat(step) * 40, y: 400),
+                         edge: edge, visibleFrame: screen, now: t)
+            t += dt
+        }
+        let tInitial = t - dt
+
+        func worldFilamentPoint(nearWorldX targetX: CGFloat, origin: CGPoint, at now: TimeInterval, phase: TimeInterval) -> (point: CGPoint, alpha: CGFloat)? {
+            let rendered = trail.renderPoints(relativeTo: origin, now: now)
+            let strands = NeonRibbonWeave.braidedFilaments(along: rendered, phase: phase, intensity: 1.0)
+            guard let strand0 = strands.first, strand0.count == rendered.count else { return nil }
+            var bestIdx: Int?
+            var bestErr = CGFloat.greatestFiniteMagnitude
+            for i in rendered.indices {
+                let wx = rendered[i].offset.x + origin.x
+                let err = abs(wx - targetX)
+                if err < bestErr {
+                    bestErr = err
+                    bestIdx = i
+                }
+            }
+            guard let idx = bestIdx, bestErr < 3.0 else { return nil }
+            let fp = strand0[idx]
+            return (CGPoint(x: fp.point.x + origin.x, y: fp.point.y + origin.y), fp.alpha)
+        }
+
+        // Pick a wave crest well away from both stroke start and live head (x ≈ 400 -> s ≈ 300 pt, |sin(300*0.058)| ≈ 0.99)
+        let originA = CGPoint(x: 420, y: 400)
+        guard let initial = worldFilamentPoint(nearWorldX: 400, origin: originA, at: tInitial, phase: 1.0) else {
+            return XCTFail("Expected braided filament near x=400")
+        }
+        XCTAssertGreaterThan(abs(initial.point.y - 400), 2.5,
+                             "Fast sweep must paint a clearly displaced wave crest at x=400")
+
+        // 1) Keep sweeping further right to x=540 (pruning old tail nodes, shifting panel origin, advancing phase)
+        for step in 10...11 {
+            trail.record(position: CGPoint(x: 100 + CGFloat(step) * 40, y: 400),
+                         edge: edge, visibleFrame: screen, now: 1.0 + Double(step) * dt)
+        }
+        let tMoved = 1.0 + 11 * dt
+        let originB = CGPoint(x: 520, y: 400)
+        guard let afterMove = worldFilamentPoint(nearWorldX: 400, origin: originB, at: tMoved, phase: 3.7) else {
+            return XCTFail("Expected braided filament to remain alive at x=400 after continued motion")
+        }
+        XCTAssertEqual(afterMove.point.x, initial.point.x, accuracy: 0.05,
+                       "Painted wave X coordinate must stay anchored in screen space as cursor moves ahead")
+        XCTAssertEqual(afterMove.point.y, initial.point.y, accuracy: 0.05,
+                       "Painted wave Y crest must NOT slide along behind the cursor or oscillate with phase")
+
+        // 2) Stop cursor and let trail fade in place -> world position stays frozen while alpha decays
+        let stopPos = CGPoint(x: 540, y: 400)
+        for step in 1...2 {
+            trail.advance(to: stopPos, edge: edge, visibleFrame: screen, now: tMoved + Double(step) * dt)
+        }
+        let tFade = tMoved + 2 * dt
+        guard let whileFading = worldFilamentPoint(nearWorldX: 400, origin: originB, at: tFade, phase: 9.4) else {
+            return XCTFail("Expected braided filament to remain visible while fading at rest")
+        }
+        XCTAssertEqual(whileFading.point.x, initial.point.x, accuracy: 0.05,
+                       "Wave must stay fixed in place while fading after cursor stops")
+        XCTAssertEqual(whileFading.point.y, initial.point.y, accuracy: 0.05,
+                       "Wave amplitude must NOT collapse flat while fading after cursor stops")
+        XCTAssertLessThan(whileFading.alpha, afterMove.alpha,
+                          "Wave alpha must fade smoothly alongside the rest of the trail")
+    }
+
     func testBriskSweepEmitsRotatedMiniCursorSparks() {
         var emitter = NeonLightFlashEmitter()
 

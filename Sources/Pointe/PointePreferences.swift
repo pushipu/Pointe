@@ -32,6 +32,15 @@ final class PointePreferences: ObservableObject {
         static let appearanceChoice = "pointe.pref.appearanceChoice"
         static let showInDockWhenOpen = "pointe.pref.showInDockWhenOpen"
         static let winterSnowEnabled = "pointe.pref.winterSnowEnabled"
+        static let dictationEnabled = "pointe.pref.dictationEnabled"
+        static let dictationHoldShortcut = "pointe.pref.dictationHoldShortcut"
+        static let dictationHandsFreeShortcut = "pointe.pref.dictationHandsFreeShortcut"
+        static let dictationModelPackID = "pointe.pref.dictationModelPackID"
+        static let dictationSelectedLanguages = "pointe.pref.dictationSelectedLanguages"
+        static let dictationAutoPaste = "pointe.pref.dictationAutoPaste"
+        static let dictationMicrophoneUID = "pointe.pref.dictationMicrophoneUID"
+        static let dictationHUDStyle = "pointe.pref.dictationHUDStyle"
+        static let hasCompletedOnboarding = "pointe.pref.hasCompletedOnboarding"
     }
 
     private let defaults: UserDefaults
@@ -51,6 +60,15 @@ final class PointePreferences: ObservableObject {
     private var _appearanceChoice: PointeAppearanceChoice
     private var _showInDockWhenOpen: Bool
     private var _winterSnowEnabled: Bool
+    private var _dictationEnabled: Bool
+    private var _dictationHoldShortcut: String
+    private var _dictationHandsFreeShortcut: String
+    private var _dictationModelPackID: String
+    private var _dictationSelectedLanguages: [String]
+    private var _dictationAutoPaste: Bool
+    private var _dictationMicrophoneUID: String
+    private var _dictationHUDStyle: DictationHUDStyle
+    private var _hasCompletedOnboarding: Bool
 
     init(defaults: UserDefaults = PointeEnvironment.defaults) {
         self.defaults = defaults
@@ -76,6 +94,15 @@ final class PointePreferences: ObservableObject {
             Key.appearanceChoice: PointeAppearanceChoice.system.rawValue,
             Key.showInDockWhenOpen: true,
             Key.winterSnowEnabled: true,
+            Key.dictationEnabled: true,
+            Key.dictationHoldShortcut: PointeShortcut.defaultHoldToDictate.storageValue,
+            Key.dictationHandsFreeShortcut: PointeShortcut.defaultHandsFree.storageValue,
+            Key.dictationModelPackID: "",
+            Key.dictationSelectedLanguages: [String](),
+            Key.dictationAutoPaste: true,
+            Key.dictationMicrophoneUID: "",
+            Key.dictationHUDStyle: DictationHUDStyle.pocketRecorder.rawValue,
+            Key.hasCompletedOnboarding: false,
         ])
         _osCursorPackID = defaults.string(forKey: Key.osCursorPackID) ?? ""
         _cursorSize = defaults.string(forKey: Key.cursorSize).flatMap(CursorSizeTier.init(rawValue:)) ?? .standard
@@ -94,6 +121,16 @@ final class PointePreferences: ObservableObject {
         _appearanceChoice = defaults.string(forKey: Key.appearanceChoice).flatMap(PointeAppearanceChoice.init(rawValue:)) ?? .system
         _showInDockWhenOpen = defaults.bool(forKey: Key.showInDockWhenOpen)
         _winterSnowEnabled = defaults.bool(forKey: Key.winterSnowEnabled)
+        _dictationEnabled = defaults.bool(forKey: Key.dictationEnabled)
+        _dictationHoldShortcut = defaults.string(forKey: Key.dictationHoldShortcut) ?? PointeShortcut.defaultHoldToDictate.storageValue
+        _dictationHandsFreeShortcut = defaults.string(forKey: Key.dictationHandsFreeShortcut) ?? PointeShortcut.defaultHandsFree.storageValue
+        _dictationModelPackID = defaults.string(forKey: Key.dictationModelPackID) ?? ""
+        _dictationSelectedLanguages = defaults.stringArray(forKey: Key.dictationSelectedLanguages) ?? []
+        _dictationAutoPaste = defaults.bool(forKey: Key.dictationAutoPaste)
+        _dictationMicrophoneUID = defaults.string(forKey: Key.dictationMicrophoneUID) ?? ""
+        _dictationHUDStyle = defaults.string(forKey: Key.dictationHUDStyle)
+            .flatMap(DictationHUDStyle.init(rawValue:)) ?? .pocketRecorder
+        _hasCompletedOnboarding = defaults.bool(forKey: Key.hasCompletedOnboarding)
     }
 
     var osCursorPackID: String {
@@ -195,6 +232,69 @@ final class PointePreferences: ObservableObject {
     var winterSnowEnabled: Bool {
         get { _winterSnowEnabled }
         set { update(Key.winterSnowEnabled, value: newValue, keyPath: \._winterSnowEnabled) }
+    }
+
+    var dictationEnabled: Bool {
+        get { _dictationEnabled }
+        set { update(Key.dictationEnabled, value: newValue, keyPath: \._dictationEnabled) }
+    }
+
+    var dictationHoldShortcut: String {
+        get { _dictationHoldShortcut }
+        set { update(Key.dictationHoldShortcut, value: newValue, keyPath: \._dictationHoldShortcut) }
+    }
+
+    var dictationHandsFreeShortcut: String {
+        get { _dictationHandsFreeShortcut }
+        set { update(Key.dictationHandsFreeShortcut, value: newValue, keyPath: \._dictationHandsFreeShortcut) }
+    }
+
+    var dictationModelPackID: String {
+        get { _dictationModelPackID }
+        set { update(Key.dictationModelPackID, value: newValue, keyPath: \._dictationModelPackID) }
+    }
+
+    var dictationSelectedLanguages: [String] {
+        get { _dictationSelectedLanguages }
+        set { update(Key.dictationSelectedLanguages, value: newValue, keyPath: \._dictationSelectedLanguages) }
+    }
+
+    var dictationAutoPaste: Bool {
+        get { _dictationAutoPaste }
+        set { update(Key.dictationAutoPaste, value: newValue, keyPath: \._dictationAutoPaste) }
+    }
+
+    var dictationMicrophoneUID: String {
+        get { _dictationMicrophoneUID }
+        set { update(Key.dictationMicrophoneUID, value: newValue, keyPath: \._dictationMicrophoneUID) }
+    }
+
+    var dictationHUDStyle: DictationHUDStyle {
+        get { _dictationHUDStyle }
+        set {
+            guard _dictationHUDStyle != newValue else { return }
+            _dictationHUDStyle = newValue
+            defaults.set(newValue.rawValue, forKey: Key.dictationHUDStyle)
+            notifyChanged()
+        }
+    }
+
+    var hasCompletedOnboarding: Bool {
+        get { _hasCompletedOnboarding }
+        set { update(Key.hasCompletedOnboarding, value: newValue, keyPath: \._hasCompletedOnboarding) }
+    }
+
+    var resolvedHoldShortcut: PointeShortcut {
+        PointeShortcut(storageValue: _dictationHoldShortcut)
+    }
+
+    var resolvedHandsFreeShortcut: PointeShortcut {
+        PointeShortcut(storageValue: _dictationHandsFreeShortcut)
+    }
+
+    func resetDictationShortcuts() {
+        dictationHoldShortcut = PointeShortcut.defaultHoldToDictate.storageValue
+        dictationHandsFreeShortcut = PointeShortcut.defaultHandsFree.storageValue
     }
 
     func isFavorite(packID: String) -> Bool {

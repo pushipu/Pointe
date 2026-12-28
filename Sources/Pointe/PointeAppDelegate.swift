@@ -9,6 +9,7 @@ import SwiftUI
 final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let preferences = PointePreferences.shared
     private let packController = MBOsCursorPackController.shared
+    private let dictationController = PointeDictationController.shared
     private lazy var overlay = PointeCursorOverlay(preferences: preferences, packController: packController)
 
     private var statusItem: NSStatusItem?
@@ -16,6 +17,7 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
     private var popover: NSPopover?
     private let popoverState = PointePopoverState()
     private var studioController: PointeStudioWindowController?
+    private var onboardingController: PointeOnboardingWindowController?
     private var activePackObserver: NSObjectProtocol?
     private var preferencesObserver: NSObjectProtocol?
 
@@ -27,9 +29,22 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
         studioController = PointeStudioWindowController(
             controller: packController,
             preferences: preferences,
+            dictation: dictationController,
             onPreviewGesture: { [weak self] kind, point in
                 self?.overlay.previewGesture(kind, at: point)
             },
+            onOpenOnboarding: { [weak self] step in
+                self?.showOnboarding(startingAt: step, openStudioOnFinish: false)
+            },
+            onVisibilityChanged: { [weak self] _ in
+                self?.syncActivationPolicy()
+            }
+        )
+
+        onboardingController = PointeOnboardingWindowController(
+            controller: packController,
+            preferences: preferences,
+            dictation: dictationController,
             onVisibilityChanged: { [weak self] _ in
                 self?.syncActivationPolicy()
             }
@@ -56,16 +71,32 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
         }
 
         packController.start()
+        dictationController.onRecordingStateChanged = { [weak self] _ in
+            self?.updateStatusItemIcon()
+        }
+        dictationController.start()
         overlay.applyPreferences()
         updateStatusItemIcon()
 
-        // Open Pointe Studio when launched directly (skip when auto-launched silently as a hidden login item).
+        // Open welcome onboarding on first direct launch; otherwise open Pointe Studio.
         let launchedAsHidden = UserDefaults.standard.bool(forKey: "ApplePersistenceIgnoreState")
             || CommandLine.arguments.contains("--background")
         if !launchedAsHidden {
-            studioController?.show(tab: .gallery)
+            if !preferences.hasCompletedOnboarding {
+                showOnboarding(startingAt: .cursor, openStudioOnFinish: true)
+            } else {
+                studioController?.show(tab: .gallery)
+            }
         } else {
             syncActivationPolicy()
+        }
+    }
+
+    private func showOnboarding(startingAt step: PointeOnboardingStep, openStudioOnFinish: Bool) {
+        onboardingController?.show(startingAt: step, openStudioOnFinish: openStudioOnFinish) { [weak self] shouldOpenStudio in
+            if shouldOpenStudio {
+                self?.studioController?.show(tab: .gallery)
+            }
         }
     }
 
@@ -77,6 +108,7 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        dictationController.stop()
         overlay.stop()
         packController.restoreSystemCursorsForTermination()
     }
@@ -142,10 +174,20 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
             rootView: PointePopoverView(
                 controller: packController,
                 preferences: preferences,
+                dictation: dictationController,
+                access: dictationController.shortcutAccess,
                 popoverState: popoverState,
                 onOpenStudio: { [weak self] in
                     self?.popover?.performClose(nil)
                     self?.studioController?.show(tab: .gallery)
+                },
+                onOpenDictation: { [weak self] in
+                    self?.popover?.performClose(nil)
+                    self?.studioController?.show(tab: .dictation)
+                },
+                onOpenDictationSetup: { [weak self] in
+                    self?.popover?.performClose(nil)
+                    self?.showOnboarding(startingAt: .dictation, openStudioOnFinish: false)
                 },
                 onOpenSettings: { [weak self] in
                     self?.popover?.performClose(nil)
@@ -165,6 +207,7 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
         popover?.performClose(nil)
         let menu = NSMenu()
         menu.addItem(withTitle: L("action.openStudio"), action: #selector(openStudioAction), keyEquivalent: "o")
+        menu.addItem(withTitle: L("nav.dictation"), action: #selector(openDictationAction), keyEquivalent: "d")
         menu.addItem(withTitle: L("nav.settings"), action: #selector(openSettingsAction), keyEquivalent: ",")
         menu.addItem(.separator())
         menu.addItem(withTitle: L("action.resetToMacOS"), action: #selector(resetCursorAction), keyEquivalent: "")
@@ -177,7 +220,8 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
     }
 
     private func syncActivationPolicy() {
-        let shouldShowInDock = preferences.showInDockWhenOpen && (studioController?.isVisible == true)
+        let anyWindowOpen = (studioController?.isVisible == true) || (onboardingController?.isVisible == true)
+        let shouldShowInDock = preferences.showInDockWhenOpen && anyWindowOpen
         let target: NSApplication.ActivationPolicy = shouldShowInDock ? .regular : .accessory
         if NSApp.activationPolicy() != target {
             NSApp.setActivationPolicy(target)
@@ -192,6 +236,7 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Pointe")
         appMenu.addItem(withTitle: L("action.openStudio"), action: #selector(openStudioAction), keyEquivalent: "o").target = self
+        appMenu.addItem(withTitle: L("nav.dictation"), action: #selector(openDictationAction), keyEquivalent: "d").target = self
         appMenu.addItem(withTitle: L("nav.settings"), action: #selector(openSettingsAction), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L("action.resetToMacOS"), action: #selector(resetCursorAction), keyEquivalent: "").target = self
@@ -224,6 +269,10 @@ final class PointeAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegat
 
     @objc private func openStudioAction() {
         studioController?.show()
+    }
+
+    @objc private func openDictationAction() {
+        studioController?.show(tab: .dictation)
     }
 
     @objc private func openSettingsAction() {

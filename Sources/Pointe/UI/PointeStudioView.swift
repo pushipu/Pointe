@@ -4,6 +4,7 @@ import SwiftUI
 enum PointeStudioTab: String, CaseIterable, Identifiable {
     case gallery
     case effects
+    case dictation
     case create
     case settings
 
@@ -13,6 +14,7 @@ enum PointeStudioTab: String, CaseIterable, Identifiable {
         switch self {
         case .gallery: return L("nav.gallery")
         case .effects: return L("nav.effects")
+        case .dictation: return L("nav.dictation")
         case .create: return L("nav.create")
         case .settings: return L("nav.settings")
         }
@@ -22,6 +24,7 @@ enum PointeStudioTab: String, CaseIterable, Identifiable {
         switch self {
         case .gallery: return "square.grid.2x2"
         case .effects: return "sparkles"
+        case .dictation: return "waveform"
         case .create: return "wand.and.stars"
         case .settings: return "gearshape"
         }
@@ -31,22 +34,26 @@ enum PointeStudioTab: String, CaseIterable, Identifiable {
         switch self {
         case .gallery: return "square.grid.2x2.fill"
         case .effects: return "sparkles"
+        case .dictation: return "waveform"
         case .create: return "wand.and.stars"
         case .settings: return "gearshape.fill"
         }
     }
 }
 
-/// Root opaque studio window for Pointe with an isolated sidebar rail and smooth animated panes.
+/// Root opaque studio window for Pointe with a quiet neutral sidebar and clean panes.
 /// Keeps `controller`, `preferences`, and hover state scoped to leaf subviews so moving the mouse
 /// or dragging sliders never rebuilds the entire window, and avoids `behindWindow` backdrop blur.
 struct PointeStudioView: View {
     let controller: MBOsCursorPackController
     let preferences: PointePreferences
+    let dictation: PointeDictationController
     @ObservedObject var navigation: PointeStudioNavigation
     @ObservedObject private var localization = AppLocalization.shared
     let onPreviewGesture: (NeonGestureKind, CGPoint) -> Void
+    var onOpenOnboarding: ((PointeOnboardingStep) -> Void)? = nil
 
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -54,12 +61,13 @@ struct PointeStudioView: View {
             PointeSidebarView(
                 controller: controller,
                 preferences: preferences,
+                access: dictation.shortcutAccess,
                 navigation: navigation
             )
             Divider().opacity(0.45)
             contentPane
         }
-        .background(PointeStudioBackdrop(controller: controller))
+        .background(PointeTheme.windowBackground(scheme))
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 880, minHeight: 560)
         .environment(\.locale, localization.locale)
@@ -92,13 +100,32 @@ struct PointeStudioView: View {
                 )
                 .transition(tabTransition)
 
+            case .dictation:
+                DictationView(
+                    dictation: dictation,
+                    preferences: preferences,
+                    modelManager: dictation.modelManager,
+                    access: dictation.shortcutAccess,
+                    packController: controller,
+                    onOpenPermissionSetup: {
+                        onOpenOnboarding?(.dictation)
+                    }
+                )
+                .transition(tabTransition)
+
             case .create:
                 CreateImportView(controller: controller)
                     .transition(tabTransition)
 
             case .settings:
-                SettingsView(controller: controller, preferences: preferences)
-                    .transition(tabTransition)
+                SettingsView(
+                    controller: controller,
+                    preferences: preferences,
+                    onOpenOnboarding: {
+                        onOpenOnboarding?(.cursor)
+                    }
+                )
+                .transition(tabTransition)
             }
         }
         .padding(.top, 16)
@@ -116,34 +143,10 @@ struct PointeStudioView: View {
     }
 }
 
-private struct PointeStudioBackdrop: View {
-    @ObservedObject var controller: MBOsCursorPackController
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let activeAccent: Color = {
-            if let pack = controller.activeEffectivePack,
-               let c = Color(hex: pack.palette.primary) {
-                return c
-            }
-            return PointeTheme.accentCyan
-        }()
-        ZStack {
-            PointeTheme.windowBackground(scheme)
-            RadialGradient(
-                colors: [activeAccent.opacity(scheme == .dark ? 0.10 : 0.06), .clear],
-                center: .topTrailing,
-                startRadius: 20,
-                endRadius: 520
-            )
-            .allowsHitTesting(false)
-        }
-    }
-}
-
 private struct PointeSidebarView: View {
     @ObservedObject var controller: MBOsCursorPackController
-    let preferences: PointePreferences
+    @ObservedObject var preferences: PointePreferences
+    @ObservedObject var access: PointeShortcutAccess
     @ObservedObject var navigation: PointeStudioNavigation
     @ObservedObject private var localization = AppLocalization.shared
 
@@ -151,32 +154,32 @@ private struct PointeSidebarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var navNamespace
 
+    private var needsDictationSetupDot: Bool {
+        guard !PointeEnvironment.isIsolatedRun, preferences.dictationEnabled else { return false }
+        return !access.isMicrophoneAuthorized || !access.accessibilityTrusted
+    }
+
     var body: some View {
         let _ = localization.locale
         VStack(alignment: .leading, spacing: 18) {
             // Brand header (clears macOS traffic-light window controls)
-            HStack(spacing: 11) {
-                PointeAppIconView(size: 36)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(L("app.name"))
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .tracking(-0.2)
-                    Text(L("app.tagline"))
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+            HStack(spacing: 10) {
+                PointeAppIconView(size: 30)
+                Text(L("app.name"))
+                    .font(.system(size: 15.5, weight: .semibold))
+                    .tracking(-0.2)
             }
             .padding(.top, 42)
             .padding(.horizontal, 14)
 
             // Navigation items (each owns its own hover state so hovering never rebuilds the rail or content)
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 ForEach(PointeStudioTab.allCases) { tab in
                     PointeSidebarTabButton(
                         tab: tab,
                         isSelected: navigation.selectedTab == tab,
                         badgeCount: tab == .gallery ? controller.allPacks.count : nil,
+                        showAttentionDot: tab == .dictation && needsDictationSetupDot,
                         namespace: navNamespace
                     ) {
                         withAnimation(reduceMotion ? .easeOut(duration: 0.14) : PointeTheme.snappySpring) {
@@ -192,9 +195,9 @@ private struct PointeSidebarView: View {
             // Active pack mini status card at bottom of rail
             PointeSidebarFooterCard(controller: controller, preferences: preferences)
                 .padding(.horizontal, 10)
-                .padding(.bottom, 14)
+                .padding(.bottom, 12)
         }
-        .frame(width: 222)
+        .frame(width: 208)
         .background(PointeTheme.sidebarBackground(scheme))
     }
 }
@@ -203,6 +206,7 @@ private struct PointeSidebarTabButton: View {
     let tab: PointeStudioTab
     let isSelected: Bool
     let badgeCount: Int?
+    let showAttentionDot: Bool
     let namespace: Namespace.ID
     let action: () -> Void
 
@@ -211,43 +215,47 @@ private struct PointeSidebarTabButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(systemName: isSelected ? tab.selectedSystemImage : tab.systemImage)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : (isHovered ? .primary : .secondary))
-                    .frame(width: 20)
+                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? .primary : (isHovered ? .primary : .secondary))
+                    .frame(width: 18)
                 Text(tab.title)
-                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? .white : .primary.opacity(0.88))
+                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.82))
                 Spacer(minLength: 0)
+                if showAttentionDot {
+                    Circle()
+                        .fill(PointeTheme.statusAmber(scheme))
+                        .frame(width: 6, height: 6)
+                }
                 if let badgeCount {
                     Text("\(badgeCount)")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: 10.5, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(isSelected ? Color.white.opacity(0.92) : .secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1.5)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 1)
                         .background(
-                            Capsule().fill(isSelected ? Color.white.opacity(0.22) : PointeTheme.subtleFill(scheme))
+                            Capsule().fill(PointeTheme.subtleFill(scheme))
                         )
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7.5)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(PointeTheme.studioGradient)
-                        .shadow(color: PointeTheme.accentViolet.opacity(0.26), radius: 8, y: 3)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(PointeTheme.sidebarSelectionFill(scheme))
                         .matchedGeometryEffect(id: "sidebarSelection", in: namespace)
                 } else if isHovered {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(PointeTheme.subtleFill(scheme))
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(PointePressButtonStyle(pressedScale: 0.98))
+        .buttonStyle(PointePressButtonStyle(pressedScale: 0.985))
         .onHover { hovering in
             if isHovered != hovering { isHovered = hovering }
         }
@@ -261,36 +269,28 @@ private struct PointeSidebarFooterCard: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let activeAccent: Color = {
-            if let pack = controller.activeEffectivePack,
-               let c = Color(hex: pack.palette.primary) {
-                return c
-            }
-            return PointeTheme.accentCyan
-        }()
-        HStack(spacing: 10) {
+        HStack(spacing: 9) {
             ZStack {
-                PointeSplitSwatchBackground(tint: activeAccent)
+                PointeSplitSwatchBackground()
                 if let pack = controller.selectedPack {
-                    // Static cached thumbnail so non-gallery tabs stay at 0 Hz idle (no background 24 fps TimelineView).
                     RenderedCursorGlyphImage(
                         pack: pack,
                         role: .arrow,
                         phase: CursorPreviewFrameCache.idlePhase(for: pack),
-                        pointSize: 22,
+                        pointSize: 20,
                         sizeTier: preferences.cursorSize
                     )
                 } else {
-                    ClassicMacArrowGlyph().frame(width: 14, height: 17)
+                    ClassicMacArrowGlyph().frame(width: 13, height: 16)
                 }
             }
-            .frame(width: 36, height: 36)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(PointeTheme.hairline(scheme), lineWidth: 1))
+            .frame(width: 32, height: 32)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(PointeTheme.hairline(scheme), lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(controller.selectedPack.map(BuiltinCursorPacks.localizedName(for:)) ?? L("gallery.system.title"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .lineLimit(1)
                 HStack(spacing: 4) {
                     Circle()
@@ -318,11 +318,11 @@ private struct PointeSidebarFooterCard: View {
                     isAlternate: !preferences.isCursorEnabled || controller.selectedPack == nil,
                     primary: "pause.fill",
                     alternate: "play.fill",
-                    size: 10.5,
-                    weight: .bold
+                    size: 10,
+                    weight: .semibold
                 )
-                .foregroundStyle(.primary)
-                .frame(width: 26, height: 26)
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
                 .background(Circle().fill(PointeTheme.subtleFill(scheme)))
             }
             .buttonStyle(PointePressButtonStyle())
@@ -330,27 +330,27 @@ private struct PointeSidebarFooterCard: View {
         }
         .padding(8)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(PointeTheme.surfaceFill(scheme, elevated: true))
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(PointeTheme.surfaceFill(scheme))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(PointeTheme.hairline(scheme), lineWidth: 1)
         )
     }
 
     private var statusDotColor: Color {
         if controller.selectedPack == nil { return .secondary.opacity(0.6) }
-        if controller.isSuspendedForRecordingPrivacy { return .orange }
-        if controller.isPaused { return .yellow }
-        return .green
+        if controller.isSuspendedForRecordingPrivacy { return PointeTheme.statusAmber(scheme) }
+        if controller.isPaused { return PointeTheme.statusAmber(scheme) }
+        return PointeTheme.statusGreen(scheme)
     }
 
     private var statusText: String {
         if controller.selectedPack == nil { return L("status.systemDefault") }
         if controller.isSuspendedForRecordingPrivacy { return L("status.suspendedRecording") }
         if controller.isPaused { return L("status.paused") }
-        if controller.isApplying { return L("status.applying") }
+        if controller.isApplying && !PointeEnvironment.isIsolatedRun { return L("status.applying") }
         return L("status.active")
     }
 }

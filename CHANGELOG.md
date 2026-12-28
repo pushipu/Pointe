@@ -4,6 +4,25 @@ All notable changes to **Pointe** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-28
+
+### Added
+- **Private on-device offline dictation (`dkaraush/tinyasr`):** Dedicated **Dictation** tab in Pointe Studio + quick toggle in the menu-bar popover, powered by dynamically loaded `libtinyasr.dylib` (pinned commit `fe093cb`, C ABI v9) with Silero VAD and `tinypar` paragraph splitting. Audio never leaves your Mac.
+- **In-app 75-language model manager:** Search, download directly from `dkaraush/tinyasr@fe093cb` (verified by exact Git blob SHA-1 and streamed via system `zlib`), hot-switch without restarting, filter active languages inside multi-language packs, and delete user-downloaded packs across all 37 upstream language packs.
+- **Configurable dictation shortcuts:** Interactive shortcut recorder supporting modifier-only chords (**Hold to Speak**, default `⌃ ⌥`; **Hands-Free**, default `⌃ ⌥ ×2`), conventional Carbon global hotkeys (`⌘ ⇧ D`, `⌥ Space`, `F5` — working without Input Monitoring), `Esc` cancellation, and live typing with automatic clipboard fallback.
+- **Metal-rendered Tactile Dictation HUDs & Live Streaming Insertion:** Three GPU-accelerated visual instruments (**Pocket Recorder**, **Ink & Slip**, and **Studio Aperture**) with cached dual-state previews (inside vs. outside a text field) right inside Settings, live cursor-side preview, trackpad haptics, and material-preserving color harmonization to the active cursor pack. Inside editable text fields (excluding password fields and sanitizing newlines in terminals), committed speech streams live via Unicode `CGEvent` alongside a compact whisper bar; outside text fields, a 3-line panel follows your pointer and copies the final text to your clipboard.
+- **First-launch welcome onboarding:** Three-step setup window introducing live cursor packs (zero permissions), private local dictation with streamlined 2-permission setup (Microphone + Accessibility, auto-detecting grant status without restart), and a 5-second live dictation test sandbox. Re-openable anytime from **Settings → Welcome Guide**.
+- **Third-party notices & upstream credits:** Added [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), [`assets/tinyasr/README.md`](assets/tinyasr/README.md), and [`scripts/provision-tinyasr.py`](scripts/provision-tinyasr.py) crediting `dkaraush/tinyasr`, YODAS v3 (CC BY 3.0), Silero VAD (MIT), and `kotib.ai`.
+
+### Changed
+- **Calm static Light & Dark redesign:** Rebuilt Pointe Studio and the menu-bar popover around warm neutral graphite (Dark) and matte paper (Light) surfaces with monochrome controls, removing decorative gradients and icon clutter so cursors and Metal dictation instruments take center stage, accompanied by concise, human copy across all 14 locales.
+- **World-anchored subtle trail waves:** Braided ribbon waves inside the light trail are now anchored in screen space along deposited travel distance so crests stay fixed on screen and fade in place with a subtler, silkier sheen instead of sliding along with the cursor.
+- **License updated to GNU GPL-3.0-or-later:** Updated `LICENSE` and documentation to `GPL-3.0-or-later` to comply with bundling and dynamically loading `dkaraush/tinyasr`.
+
+### Fixed
+- **Multi-channel microphone downmix:** Explicit phase-aware downmix to mono Float32 before 16 kHz resampling fixes silent audio capture on MacBook Pro 3-channel microphone arrays (`DiscreteInOrder | 3`).
+- **Dictation hold-timer & shortcut reliability:** Fixed sub-millisecond RunLoop hold-timer races, partial modifier releases, and monitor lifecycle churn.
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed

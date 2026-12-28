@@ -11,6 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED_DIRS = {".git", ".build", ".swiftpm", "dist", "DerivedData", "__pycache__"}
 EXCLUDED_FILES = {".DS_Store"}
+EXCLUDED_SUFFIXES = {".dylib", ".tzf", ".onnx", ".tpar"}
 
 
 def copy_clean_tree(src: Path, dst: Path, force: bool) -> int:
@@ -25,7 +26,10 @@ def copy_clean_tree(src: Path, dst: Path, force: bool) -> int:
         rel = item.relative_to(src)
         if any(part in EXCLUDED_DIRS for part in rel.parts):
             continue
-        if item.name in EXCLUDED_FILES:
+        if len(rel.parts) >= 3 and rel.parts[0] == "assets" and rel.parts[1] == "tinyasr":
+            if rel.parts[2] not in {"manifest.json", "README.md"}:
+                continue
+        if item.name in EXCLUDED_FILES or item.suffix in EXCLUDED_SUFFIXES:
             continue
         target = dst / rel
         if item.is_dir():

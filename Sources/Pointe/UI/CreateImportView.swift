@@ -74,12 +74,12 @@ struct CreateImportView: View {
     }
 
     private var headerRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(L("create.title"))
-                .font(.system(size: 26, weight: .bold, design: .rounded))
-                .tracking(-0.4)
+                .font(.system(size: 23, weight: .semibold))
+                .tracking(-0.35)
             Text(L("create.subtitle"))
-                .font(.system(size: 13))
+                .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
         }
     }
@@ -91,9 +91,9 @@ struct CreateImportView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L("create.step1.title"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(.system(size: 14.5, weight: .semibold))
                     Text(L("create.step1.subtitle"))
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
 
@@ -124,14 +124,14 @@ struct CreateImportView: View {
                             Text(didCopyPrompt ? L("action.copied") : L("action.copyPrompt"))
                                 .font(.system(size: 12.5, weight: .semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(didCopyPrompt ? .white : PointeTheme.primaryActionForeground(scheme))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .background(
                             Capsule().fill(
                                 didCopyPrompt
-                                    ? AnyShapeStyle(Color.green.opacity(0.90))
-                                    : AnyShapeStyle(PointeTheme.studioGradient)
+                                    ? PointeTheme.statusGreen(scheme)
+                                    : PointeTheme.primaryActionFill(scheme)
                             )
                         )
                     }
@@ -151,15 +151,15 @@ struct CreateImportView: View {
                                 }
                             } label: {
                                 Text(label)
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(active ? .white : .primary.opacity(0.82))
+                                    .font(.system(size: 11.5, weight: active ? .semibold : .medium))
+                                    .foregroundStyle(active ? PointeTheme.primaryActionForeground(scheme) : Color.primary.opacity(0.84))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
                                     .background(
-                                        Capsule().fill(active ? PointeTheme.accentViolet.opacity(0.88) : PointeTheme.subtleFill(scheme))
+                                        Capsule().fill(active ? PointeTheme.primaryActionFill(scheme) : PointeTheme.subtleFill(scheme))
                                     )
                                     .overlay(
-                                        Capsule().strokeBorder(PointeTheme.hairline(scheme), lineWidth: 0.8)
+                                        Capsule().strokeBorder(active ? Color.clear : PointeTheme.hairline(scheme), lineWidth: 0.8)
                                     )
                             }
                             .buttonStyle(PointePressButtonStyle())
@@ -188,7 +188,7 @@ struct CreateImportView: View {
                             Image(systemName: showPromptPreview ? "chevron.up" : "chevron.down")
                                 .font(.system(size: 10, weight: .bold))
                         }
-                        .foregroundStyle(PointeTheme.accentCyan)
+                        .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -230,23 +230,23 @@ struct CreateImportView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(L("create.step2.title"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(.system(size: 14.5, weight: .semibold))
                     Text(L("create.step2.subtitle"))
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
 
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(
                             isDropTargeted
-                                ? PointeTheme.accentCyan.opacity(scheme == .dark ? 0.16 : 0.10)
+                                ? PointeTheme.sidebarSelectionFill(scheme)
                                 : PointeTheme.subtleFill(scheme)
                         )
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(
-                            isDropTargeted ? PointeTheme.accentCyan : PointeTheme.hairline(scheme, strong: true),
-                            style: StrokeStyle(lineWidth: isDropTargeted ? 2 : 1.2, dash: [7, 5])
+                            isDropTargeted ? PointeTheme.selectedBorder(scheme) : PointeTheme.hairline(scheme, strong: true),
+                            style: StrokeStyle(lineWidth: isDropTargeted ? 1.6 : 1.1, dash: [7, 5])
                         )
 
                     VStack(spacing: 10) {
@@ -258,8 +258,8 @@ struct CreateImportView: View {
                                 .foregroundStyle(.secondary)
                         } else {
                             Image(systemName: isDropTargeted ? "arrow.down.circle.fill" : "square.and.arrow.down")
-                                .font(.system(size: 28, weight: .light))
-                                .foregroundStyle(isDropTargeted ? PointeTheme.accentCyan : .secondary)
+                                .font(.system(size: 26, weight: .light))
+                                .foregroundStyle(isDropTargeted ? Color.primary : Color.secondary)
                                 .scaleEffect(isDropTargeted ? 1.12 : 1.0)
                                 .animation(PointeTheme.snappySpring, value: isDropTargeted)
                             Text(L("create.drop.title"))
@@ -342,9 +342,9 @@ struct CreateImportView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(L("create.guide.title"))
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 13.5, weight: .semibold))
                     Text(L("create.guide.subtitle"))
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -357,7 +357,7 @@ struct CreateImportView: View {
         VStack(spacing: 2) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(PointeTheme.accentCyan)
+                .foregroundStyle(.secondary)
             Text(label)
                 .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -372,7 +372,7 @@ struct CreateImportView: View {
         PointeGlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("create.myPacks.title"))
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(.system(size: 13.5, weight: .semibold))
                 ForEach(controller.customPacks) { pack in
                     let isSelected = controller.selectedPackID == pack.id
                     HStack(spacing: 12) {

@@ -5,3 +5,8 @@ dist/
 *.xcodeproj/
 *.xcworkspace/
 DerivedData/
+assets/tinyasr/*/
+*.dylib
+*.tzf
+*.onnx
+*.tpar

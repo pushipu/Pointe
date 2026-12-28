@@ -2,40 +2,20 @@ import AppKit
 import PointeCore
 import SwiftUI
 
-/// Split obsidian/alabaster studio backdrop so both light and dark cursor sprites pop clearly.
+/// Neutral matte dark/light backdrop so both light and dark cursor sprites show true colors and contrast.
 struct PointeSplitSwatchBackground: View {
-    private static let darkColor = Color(sRGB: 0x0D, 0x11, 0x18)
-    private static let lightColor = Color(sRGB: 0xF3, 0xF5, 0xFA)
+    private static let darkColor = Color(sRGB: 0x18, 0x18, 0x16)
+    private static let lightColor = Color(sRGB: 0xF3, 0xF2, 0xEE)
     var tint: Color? = nil
 
     var body: some View {
         ZStack {
             HStack(spacing: 0) {
-                ZStack {
-                    Self.darkColor
-                    if let tint {
-                        RadialGradient(
-                            colors: [tint.opacity(0.24), .clear],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: 90
-                        )
-                    }
-                }
-                ZStack {
-                    Self.lightColor
-                    if let tint {
-                        RadialGradient(
-                            colors: [tint.opacity(0.14), .clear],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: 90
-                        )
-                    }
-                }
+                Self.darkColor
+                Self.lightColor
             }
             Rectangle()
-                .fill(Color.gray.opacity(0.22))
+                .fill(Color.gray.opacity(0.20))
                 .frame(width: 1)
         }
         .flipsForRightToLeftLayoutDirection(false)

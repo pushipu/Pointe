@@ -326,8 +326,9 @@ public struct NeonLightFlashEmitter: Equatable {
     }
 }
 
-/// Computes counter-weaving, organically tapered silk light filaments that fly back and forth
-/// along a cursor ribbon while pinning smoothly to zero offset at head and tail.
+/// Computes counter-weaving, world-anchored silk light filaments painted along a cursor ribbon.
+/// Wave crests lock to each node's immutable travel distance and deposit-time amplitude so the
+/// drawn wave stays stationary in screen space and fades out naturally with the trail.
 public enum NeonRibbonWeave {
     public struct FilamentPoint: Equatable {
         public let point: CGPoint
@@ -343,19 +344,39 @@ public enum NeonRibbonWeave {
         }
     }
 
+    private static let leadInDistance: CGFloat = 24.0
+    private static let waveFrequency: CGFloat = 0.058
+
+    private static func smoothstep(_ x: CGFloat) -> CGFloat {
+        let t = max(0, min(1, x))
+        return t * t * (3 - 2 * t)
+    }
+
     public static func braidedFilaments(along nodes: [NeonCursorTrail.RenderPoint],
                                         phase: TimeInterval,
                                         intensity: CGFloat = 1.0) -> [[FilamentPoint]] {
-        guard nodes.count >= 3, phase.isFinite, intensity >= 0.42 else { return [] }
-        let ramp = max(0, min(1, (intensity - 0.42) / 0.58))
+        guard nodes.count >= 3, phase.isFinite else { return [] }
+
+        let hasPerNodeWeave = nodes.contains { $0.weaveStrength != nil }
+        let fallbackRamp: CGFloat
+        if hasPerNodeWeave {
+            let maxWeave = nodes.reduce(CGFloat(0)) { max($0, $1.weaveStrength ?? 0) }
+            guard maxWeave > 0.01 else { return [] }
+            fallbackRamp = 0
+        } else {
+            guard intensity >= 0.42 else { return [] }
+            fallbackRamp = max(0, min(1, (intensity - 0.42) / 0.58))
+        }
 
         var centers: [CGPoint] = []
+        var nodeSpans: [CGFloat] = []
         centers.reserveCapacity(nodes.count)
-        var avgEdgeSpan: CGFloat = 0
+        nodeSpans.reserveCapacity(nodes.count)
 
         for node in nodes {
             if node.edge.isEmpty {
                 centers.append(node.offset)
+                nodeSpans.append(22.0)
             } else {
                 var sx: CGFloat = 0
                 var sy: CGFloat = 0
@@ -372,32 +393,34 @@ public enum NeonRibbonWeave {
                 }
                 let inv = 1 / CGFloat(node.edge.count)
                 centers.append(CGPoint(x: sx * inv, y: sy * inv))
-                avgEdgeSpan += hypot(maxX - minX, maxY - minY)
+                nodeSpans.append(hypot(maxX - minX, maxY - minY))
             }
         }
-        avgEdgeSpan /= CGFloat(nodes.count)
 
-        var cumulativeArc: [CGFloat] = [0]
-        cumulativeArc.reserveCapacity(centers.count)
+        // Prefer immutable world travel distance recorded on each node so wave crests never slide
+        // along the ribbon when older tail nodes are pruned or while the trail fades out at rest.
+        let useWorldDistance = nodes.allSatisfy { $0.distance != nil }
+        var distances: [CGFloat] = []
+        distances.reserveCapacity(nodes.count)
         var totalArc: CGFloat = 0
-        for idx in 1..<centers.count {
-            totalArc += hypot(centers[idx].x - centers[idx - 1].x,
-                              centers[idx].y - centers[idx - 1].y)
-            cumulativeArc.append(totalArc)
+        for idx in centers.indices {
+            if idx > 0 {
+                totalArc += hypot(centers[idx].x - centers[idx - 1].x,
+                                  centers[idx].y - centers[idx - 1].y)
+            }
+            if useWorldDistance, let d = nodes[idx].distance {
+                distances.append(d)
+            } else {
+                distances.append(totalArc)
+            }
         }
-        guard totalArc >= 8 else { return [] }
-
-        // Scale lateral swing organically with fast-motion ramp and cursor edge scale (e.g. 4x shake).
-        let scaleBoost = max(1.0, min(2.8, avgEdgeSpan / 22.0))
-        let baseAmplitude = min(28, (5.5 + 9.5 * ramp) * scaleBoost)
-        let clampedPhase = CGFloat(phase.truncatingRemainder(dividingBy: 60.0))
+        guard totalArc >= 8, let headDistance = distances.last else { return [] }
 
         return [CGFloat(1), CGFloat(-1)].enumerated().map { strandIdx, sign in
             var result: [FilamentPoint] = []
             result.reserveCapacity(centers.count)
-            let freq: CGFloat = strandIdx == 0 ? 0.056 : 0.074
-            let speedPhase: CGFloat = strandIdx == 0 ? clampedPhase * 8.2 : -clampedPhase * 6.8 + 1.15
             let strandScale: CGFloat = strandIdx == 0 ? 1.0 : 0.78
+            let harmonicMix: CGFloat = strandIdx == 0 ? 0.22 : -0.18
 
             for idx in centers.indices {
                 let prev = centers[max(0, idx - 1)]
@@ -408,16 +431,29 @@ public enum NeonRibbonWeave {
                 let nx = tLen > 1e-4 ? -ty / tLen : 0
                 let ny = tLen > 1e-4 ?  tx / tLen : 1
 
-                let arc = nodes[idx].arcFraction
-                let envelope = sin(arc * .pi)
-                let wave = sin(cumulativeArc[idx] * freq - speedPhase)
-                    + 0.32 * cos(cumulativeArc[idx] * freq * 1.9 + speedPhase * 0.7)
-                let offset = sign * baseAmplitude * strandScale * envelope * wave
+                let s = distances[idx]
+                let distFromHead = max(0, headDistance - s)
+                // Pin smoothly only at stroke origin (`s < 24 pt`) and immediately behind the live cursor
+                // (`distFromHead < 24 pt`); everywhere else `spatialPin == 1` so painted waves stay fixed.
+                let startPin = smoothstep(s / Self.leadInDistance)
+                let headPin = smoothstep(distFromHead / Self.leadInDistance)
+                let spatialPin = startPin * headPin
+
+                let nodeWeave = hasPerNodeWeave ? max(0, min(1, nodes[idx].weaveStrength ?? 0)) : fallbackRamp
+                let scaleBoost = max(1.0, min(2.4, nodeSpans[idx] / 22.0))
+                let amplitude = min(20, (4.0 + 5.8 * nodeWeave) * scaleBoost) * (hasPerNodeWeave ? nodeWeave : 1.0)
+                let theta = s * Self.waveFrequency
+                let wave = sin(theta) + harmonicMix * sin(theta * 2.0)
+                let offset = sign * amplitude * strandScale * spatialPin * wave
                 let pt = CGPoint(x: centers[idx].x + nx * offset, y: centers[idx].y + ny * offset)
 
-                let widthTaper = pow(Double(envelope), 0.7)
-                let width = CGFloat(widthTaper) * (1.6 + 1.2 * scaleBoost * 0.5) * strandScale * (0.55 + 0.45 * ramp)
-                let alpha = max(0, min(1, nodes[idx].alpha * ramp * CGFloat(0.65 + 0.35 * sin(arc * .pi))))
+                let arc = nodes[idx].arcFraction
+                let tailTaper = smoothstep(arc / 0.30)
+                let endTaper = min(tailTaper, headPin)
+                let widthTaper = pow(Double(endTaper), 0.75)
+                let width = CGFloat(widthTaper) * (1.05 + 0.85 * scaleBoost * 0.45) * strandScale * (0.50 + 0.50 * nodeWeave)
+                let weaveAlpha = (hasPerNodeWeave ? nodeWeave : fallbackRamp) * 0.72
+                let alpha = max(0, min(1, nodes[idx].alpha * weaveAlpha * (0.30 + 0.70 * headPin)))
                 result.append(FilamentPoint(point: pt, alpha: alpha, width: width, arcFraction: arc))
             }
             return result

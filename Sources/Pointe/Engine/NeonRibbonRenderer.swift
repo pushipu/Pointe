@@ -555,8 +555,9 @@ enum CursorView {
             context.setBlendMode(.plusLighter)
             for (idx, strand) in strands.enumerated() {
                 let pts = strand.map(\.point)
-                let widths = strand.map { $0.width * 0.90 }
-                let alphas = strand.map { $0.alpha * opacity * 0.85 }
+                let widths = strand.map { $0.width * 0.72 }
+                let strandOpacity: CGFloat = idx == 0 ? 0.42 : 0.30
+                let alphas = strand.map { $0.alpha * opacity * strandOpacity }
                 MBVolumetricLight.drawTaperedSilkRibbon(
                     points: pts, widths: widths, alphas: alphas,
                     colorForFraction: { u in
@@ -565,7 +566,7 @@ enum CursorView {
                             : max(0, min(1, 0.92 - u * 0.46))
                         return MBVolumetricLight.spectralColor(hue, theme: theme)
                     },
-                    coreMix: 0.66, glowBlur: 5,
+                    coreMix: 0.28, glowBlur: 4,
                     theme: theme, alphaMaskOnly: alphaMaskOnly, in: context
                 )
             }

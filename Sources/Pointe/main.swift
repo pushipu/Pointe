@@ -194,13 +194,16 @@ if let snapIdx = CommandLine.arguments.firstIndex(of: "--render-snapshots"),
             tab: PointeStudioTab,
             scheme: ColorScheme,
             language: AppLanguageChoice,
-            selectedPackID: String
+            selectedPackID: String,
+            height: CGFloat = 660,
+            hudStyle: DictationHUDStyle = .pocketRecorder
         ) {
             AppLocalization.shared.configure(preference: language)
             let defaults = PointeMemoryDefaults()
             let prefs = PointePreferences(defaults: defaults)
             prefs.osCursorPackID = selectedPackID
             prefs.isCursorEnabled = true
+            prefs.dictationHUDStyle = hudStyle
             let controller = MBOsCursorPackController(
                 preferences: prefs,
                 store: CursorPackStore(directory: packsDir),
@@ -209,20 +212,36 @@ if let snapIdx = CommandLine.arguments.firstIndex(of: "--render-snapshots"),
             let nav = PointeStudioNavigation()
             nav.selectedTab = tab
             nav.isWindowVisible = false
+            let dictation = PointeDictationController(
+                preferences: prefs,
+                packController: controller,
+                runtime: PointeTinyASRRuntime(
+                    isIsolatedRunProvider: { true },
+                    isRenderingSnapshotsProvider: { true }
+                ),
+                modelManager: PointeTinyASRModelManager(
+                    userModelsDirectory: isoRoot.appendingPathComponent("tinyasr-models", isDirectory: true),
+                    runtime: PointeTinyASRRuntime(
+                        isIsolatedRunProvider: { true },
+                        isRenderingSnapshotsProvider: { true }
+                    )
+                )
+            )
             let view = PointeStudioView(
                 controller: controller,
                 preferences: prefs,
+                dictation: dictation,
                 navigation: nav,
                 onPreviewGesture: { _, _ in }
             )
-            .frame(width: 980, height: 660)
+            .frame(width: 980, height: height)
             .environment(\.colorScheme, scheme)
 
             let hosting = NSHostingView(rootView: view)
-            hosting.frame = NSRect(x: 0, y: 0, width: 980, height: 660)
+            hosting.frame = NSRect(x: 0, y: 0, width: 980, height: height)
             hosting.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             let win = NSWindow(
-                contentRect: NSRect(x: -10000, y: -10000, width: 980, height: 660),
+                contentRect: NSRect(x: -10000, y: -10000, width: 980, height: height),
                 styleMask: [.borderless],
                 backing: .buffered,
                 defer: false
@@ -269,12 +288,134 @@ if let snapIdx = CommandLine.arguments.firstIndex(of: "--render-snapshots"),
             selectedPackID: "builtin.winter_pine"
         )
         writeStudioSnapshot(
+            name: "studio-dictation-dark-en.png",
+            tab: .dictation,
+            scheme: .dark,
+            language: .en,
+            selectedPackID: "builtin.frost_crystal",
+            height: 860,
+            hudStyle: .studioAperture
+        )
+        writeStudioSnapshot(
+            name: "studio-dictation-dark-ru.png",
+            tab: .dictation,
+            scheme: .dark,
+            language: .ru,
+            selectedPackID: "builtin.winter_pine",
+            height: 860,
+            hudStyle: .pocketRecorder
+        )
+        writeStudioSnapshot(
+            name: "studio-dictation-light-ru.png",
+            tab: .dictation,
+            scheme: .light,
+            language: .ru,
+            selectedPackID: "builtin.winter_pine",
+            height: 860,
+            hudStyle: .inkAndSlip
+        )
+        writeStudioSnapshot(
             name: "studio-settings-light-en.png",
             tab: .settings,
             scheme: .light,
             language: .en,
             selectedPackID: "builtin.frost_crystal"
         )
+
+        @MainActor
+        func writeStandaloneSnapshot<V: View>(
+            name: String,
+            width: CGFloat,
+            height: CGFloat,
+            scheme: ColorScheme,
+            language: AppLanguageChoice,
+            view: V
+        ) {
+            AppLocalization.shared.configure(preference: language)
+            let wrapped = view
+                .frame(width: width, height: height)
+                .environment(\.colorScheme, scheme)
+            let hosting = NSHostingView(rootView: wrapped)
+            hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
+            hosting.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let win = NSWindow(
+                contentRect: NSRect(x: -10000, y: -10000, width: width, height: height),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            win.isOpaque = true
+            win.isReleasedWhenClosed = false
+            win.appearance = hosting.appearance
+            win.contentView = hosting
+            hosting.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            hosting.layoutSubtreeIfNeeded()
+            if let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) {
+                hosting.cacheDisplay(in: hosting.bounds, to: rep)
+                if let png = rep.representation(using: .png, properties: [:]) {
+                    let url = outDir.appendingPathComponent(name)
+                    try? png.write(to: url)
+                    print("Rendered \(name) (\(rep.pixelsWide)x\(rep.pixelsHigh))")
+                }
+            }
+            win.orderOut(nil)
+            win.close()
+        }
+
+        // Render Popover & Onboarding snapshots across dark and light modes.
+        do {
+            let popDefaults = PointeMemoryDefaults()
+            let popPrefs = PointePreferences(defaults: popDefaults)
+            popPrefs.osCursorPackID = "builtin.winter_pine"
+            let popController = MBOsCursorPackController(
+                preferences: popPrefs,
+                store: CursorPackStore(directory: packsDir),
+                applier: MBOsCursorPackApplier(backupDirectory: backupDir)
+            )
+            let popRuntime = PointeTinyASRRuntime(isIsolatedRunProvider: { true }, isRenderingSnapshotsProvider: { true })
+            let popModels = PointeTinyASRModelManager(
+                userModelsDirectory: isoRoot.appendingPathComponent("tinyasr-models-pop", isDirectory: true),
+                runtime: popRuntime
+            )
+            let popDictation = PointeDictationController(
+                preferences: popPrefs,
+                packController: popController,
+                runtime: popRuntime,
+                modelManager: popModels
+            )
+            let popState = PointePopoverState()
+            let popoverView = PointePopoverView(
+                controller: popController,
+                preferences: popPrefs,
+                dictation: popDictation,
+                access: popDictation.shortcutAccess,
+                popoverState: popState,
+                onOpenStudio: {},
+                onOpenDictation: {},
+                onOpenDictationSetup: {},
+                onOpenSettings: {},
+                onQuit: {}
+            )
+            writeStandaloneSnapshot(name: "popover-dark-ru.png", width: 308, height: 492, scheme: .dark, language: .ru, view: popoverView)
+            writeStandaloneSnapshot(name: "popover-light-en.png", width: 308, height: 492, scheme: .light, language: .en, view: popoverView)
+
+            let step1 = PointeOnboardingView(
+                controller: popController, preferences: popPrefs, dictation: popDictation,
+                access: popDictation.shortcutAccess, modelManager: popModels, initialStep: .cursor, onFinish: {}
+            )
+            let step2 = PointeOnboardingView(
+                controller: popController, preferences: popPrefs, dictation: popDictation,
+                access: popDictation.shortcutAccess, modelManager: popModels, initialStep: .dictation, onFinish: {}
+            )
+            let step3 = PointeOnboardingView(
+                controller: popController, preferences: popPrefs, dictation: popDictation,
+                access: popDictation.shortcutAccess, modelManager: popModels, initialStep: .tryIt, onFinish: {}
+            )
+            writeStandaloneSnapshot(name: "onboarding-step1-dark-ru.png", width: 560, height: 530, scheme: .dark, language: .ru, view: step1)
+            writeStandaloneSnapshot(name: "onboarding-step2-light-ru.png", width: 560, height: 530, scheme: .light, language: .ru, view: step2)
+            writeStandaloneSnapshot(name: "onboarding-step3-dark-en.png", width: 560, height: 530, scheme: .dark, language: .en, view: step3)
+        }
 
         // Render trail alignment & velocity-stretch audit (6 scenarios × dark/light) with cursor & sample sparks.
         let tTileW: CGFloat = 460
@@ -389,6 +530,108 @@ if let snapIdx = CommandLine.arguments.firstIndex(of: "--render-snapshots"),
             }
         }
 
+        // Render wave-anchor-audit.png: 3 chronological snapshots of one sweep showing wave crests
+        // staying locked to fixed world-space vertical gridlines as the cursor moves ahead and fades.
+        if let pine = BuiltinCursorPacks.pack(id: "builtin.winter_pine"),
+           let glyph = pine.glyph(for: .arrow) {
+            let waW: CGFloat = 540
+            let waRowH: CGFloat = 110
+            let waScale: CGFloat = 2.0
+            let waRows = 3
+            if let waCtx = CGContext(
+                data: nil, width: Int(waW * waScale), height: Int(waRowH * CGFloat(waRows) * waScale),
+                bitsPerComponent: 8, bytesPerRow: Int(waW * waScale) * 4,
+                space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) {
+                waCtx.scaleBy(x: waScale, y: waScale)
+                let appearance = MBCursorTrailAppearance.make(for: pine)
+                let hull = CursorView.silhouetteHull(for: .arrow, pack: pine, sizeTier: .standard)
+                let offset = CursorView.emitterOffset(for: .arrow, pack: pine, sizeTier: .standard)
+                let radius = CursorView.emitterRadius(for: .standard, hasCustomPack: true, shakeScale: 1.0, role: .arrow)
+                let edge = CursorView.emitterEdge(radius: radius)
+                let renderedCursor = MBCursorPackRenderer.renderStrip(
+                    glyph: glyph, palette: pine.palette, frameCount: 1, fps: 24,
+                    reducedMotion: true, sizeTier: .standard, scales: [2]
+                )
+                let viewport = CGRect(x: -100, y: 0, width: waW + 200, height: waRowH)
+                var trail = NeonCursorTrail()
+                let dt = 1.0 / 60.0
+                var snapshots: [(nodes: [NeonCursorTrail.RenderPoint], pointer: CGPoint, phase: TimeInterval)] = []
+
+                // Frame 1: sweep x = 60 -> 340 (7 steps of 40 pt at 2400 pt/s)
+                for step in 0...7 {
+                    let pt = CGPoint(x: 60 + CGFloat(step) * 40, y: waRowH * 0.52)
+                    trail.record(position: CGPoint(x: pt.x + offset.x, y: pt.y + offset.y),
+                                 edge: edge, visibleFrame: viewport, now: 1.0 + Double(step) * dt)
+                }
+                let t1 = 1.0 + 7 * dt
+                snapshots.append((trail.renderPoints(relativeTo: .zero, now: t1),
+                                  CGPoint(x: 340, y: waRowH * 0.52), t1))
+
+                // Frame 2: continue sweeping x = 380 -> 460 (3 more steps, tail pruned & head advances)
+                for step in 8...10 {
+                    let pt = CGPoint(x: 60 + CGFloat(step) * 40, y: waRowH * 0.52)
+                    trail.record(position: CGPoint(x: pt.x + offset.x, y: pt.y + offset.y),
+                                 edge: edge, visibleFrame: viewport, now: 1.0 + Double(step) * dt)
+                }
+                let t2 = 1.0 + 10 * dt
+                snapshots.append((trail.renderPoints(relativeTo: .zero, now: t2),
+                                  CGPoint(x: 460, y: waRowH * 0.52), t2 + 1.5))
+
+                // Frame 3: stop at x = 460 and fade for 80 ms (wave crests stay frozen while alpha decays)
+                let stopEm = CGPoint(x: 460 + offset.x, y: waRowH * 0.52 + offset.y)
+                for step in 1...5 {
+                    trail.advance(to: stopEm, edge: edge, visibleFrame: viewport, now: t2 + Double(step) * dt)
+                }
+                let t3 = t2 + 5 * dt
+                snapshots.append((trail.renderPoints(relativeTo: .zero, now: t3),
+                                  CGPoint(x: 460, y: waRowH * 0.52), t3 + 4.2))
+
+                let gridColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.14)
+                for (row, snap) in snapshots.enumerated() {
+                    let oy = CGFloat(waRows - 1 - row) * waRowH
+                    waCtx.saveGState()
+                    waCtx.clip(to: CGRect(x: 0, y: oy, width: waW, height: waRowH))
+                    waCtx.setFillColor(darkBG)
+                    waCtx.fill(CGRect(x: 0, y: oy, width: waW, height: waRowH))
+                    waCtx.translateBy(x: 0, y: oy)
+
+                    // Fixed world-space reference grid every 54 pt so wave-crest alignment is obvious
+                    waCtx.setFillColor(gridColor)
+                    var gx: CGFloat = 60
+                    while gx < waW {
+                        waCtx.fill(CGRect(x: gx, y: 0, width: 1, height: waRowH))
+                        gx += 54
+                    }
+                    let headEm = CGPoint(x: snap.pointer.x + offset.x, y: snap.pointer.y + offset.y)
+                    CursorView.drawNeonRibbon(
+                        nodes: snap.nodes, headOffset: headEm, currentEdge: edge,
+                        phase: snap.phase, hueShift: 0.18, opacity: 0.95,
+                        trailAppearance: appearance, silhouetteHull: hull,
+                        alphaMaskOnly: false, in: waCtx
+                    )
+                    if let renderedCursor, let cg = renderedCursor.images.first {
+                        let ls = renderedCursor.logicalSize
+                        let hs = renderedCursor.hotSpot
+                        waCtx.interpolationQuality = .high
+                        waCtx.draw(cg, in: CGRect(x: snap.pointer.x - hs.x, y: snap.pointer.y + hs.y - ls.height,
+                                                  width: ls.width, height: ls.height))
+                    }
+                    waCtx.restoreGState()
+                    waCtx.setFillColor(divider)
+                    waCtx.fill(CGRect(x: 0, y: oy, width: waW, height: 1))
+                }
+                if let cg = waCtx.makeImage() {
+                    let url = outDir.appendingPathComponent("wave-anchor-audit.png")
+                    if let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) {
+                        CGImageDestinationAddImage(dest, cg, nil)
+                        CGImageDestinationFinalize(dest)
+                        print("Rendered wave-anchor-audit.png (\(cg.width)x\(cg.height))")
+                    }
+                }
+            }
+        }
+
         // Render kinetics-audit.png: 4 gesture kinds × 3 distinct kinetic seeds + anchored shake-locator strip.
         let kTile = 200
         let kCols = NeonGestureKind.allCases.count
@@ -499,6 +742,11 @@ if let snapIdx = CommandLine.arguments.firstIndex(of: "--render-snapshots"),
                 }
             }
         }
+
+        AppLocalization.shared.configure(preference: .ru)
+        PointeDictationHUD.renderVisualAudit(to: outDir.appendingPathComponent("dictation-hud-audit.png"))
+        PointeDictationHUD.renderPackHarmonizationAudit(to: outDir.appendingPathComponent("dictation-hud-packs-audit.png"))
+        AppLocalization.shared.configure(preference: .system)
     }
     exit(0)
 }
@@ -521,6 +769,18 @@ if CommandLine.arguments.contains("--check-standalone") {
         MBNeonEffectOverlay.verifyIsolation()
         MBNeonWindowTrailOverlay.verifyIsolation()
         MBOsCursorPackApplier.verifyIsolation()
+        PointeGzipDecompressor.verifyInvariants()
+        PointeTinyASRRuntime.verifyInvariants()
+        PointeAudioStreamSink.verifyInvariants()
+        PointeDictationCaption.verifyInvariants()
+        switch PointeDictationHUDMetalRenderer.verifyPipeline() {
+        case .verified:
+            break
+        case .skippedNoMetalDevice:
+            print("Metal dictation HUD pipeline check skipped: no GPU device available in headless environment.")
+        case .failed:
+            preconditionFailure("Metal dictation HUD pipeline check failed")
+        }
         for pack in BuiltinCursorPacks.all {
             precondition(
                 MBOsCursorPackController.verifyRenderedGlyphs(for: pack),
@@ -723,7 +983,12 @@ if CommandLine.arguments.contains("--check-standalone") {
                 probePrefs.gesturesEnabled, probePrefs.windowDragTrailEnabled,
                 probePrefs.showInScreenRecordings, probePrefs.favoritePackIDs,
                 probePrefs.languageChoice, probePrefs.appearanceChoice,
-                probePrefs.showInDockWhenOpen, probePrefs.winterSnowEnabled
+                probePrefs.showInDockWhenOpen, probePrefs.winterSnowEnabled,
+                probePrefs.dictationEnabled, probePrefs.dictationHoldShortcut,
+                probePrefs.dictationHandsFreeShortcut, probePrefs.dictationModelPackID,
+                probePrefs.dictationSelectedLanguages, probePrefs.dictationAutoPaste,
+                probePrefs.dictationMicrophoneUID, probePrefs.dictationHUDStyle,
+                probePrefs.hasCompletedOnboarding
             )
         }
         defer { NotificationCenter.default.removeObserver(token) }
@@ -743,7 +1008,16 @@ if CommandLine.arguments.contains("--check-standalone") {
         probePrefs.appearanceChoice = .dark
         probePrefs.showInDockWhenOpen.toggle()
         probePrefs.winterSnowEnabled.toggle()
-        precondition(notifications == 16, "Expected 16 re-entrant preference notifications, got \(notifications)")
+        probePrefs.dictationEnabled.toggle()
+        probePrefs.dictationHoldShortcut = "Fn"
+        probePrefs.dictationHandsFreeShortcut = "combo:2:cmd+shift"
+        probePrefs.dictationModelPackID = "en-ru-uk"
+        probePrefs.dictationSelectedLanguages = ["ru", "en"]
+        probePrefs.dictationAutoPaste.toggle()
+        probePrefs.dictationMicrophoneUID = "BuiltInMicrophoneDevice"
+        probePrefs.dictationHUDStyle = .inkAndSlip
+        probePrefs.hasCompletedOnboarding.toggle()
+        precondition(notifications == 25, "Expected 25 re-entrant preference notifications, got \(notifications)")
         // Restore localization after probe.
         AppLocalization.shared.configure(preference: .system)
     }

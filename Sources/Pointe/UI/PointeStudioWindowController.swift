@@ -7,8 +7,10 @@ import SwiftUI
 final class PointeStudioWindowController: NSObject, NSWindowDelegate {
     private let controller: MBOsCursorPackController
     private let preferences: PointePreferences
+    private let dictation: PointeDictationController
     private let navigation = PointeStudioNavigation()
     private let onPreviewGesture: (NeonGestureKind, CGPoint) -> Void
+    private let onOpenOnboarding: (PointeOnboardingStep) -> Void
     private let onVisibilityChanged: (Bool) -> Void
 
     private var window: NSWindow?
@@ -19,12 +21,16 @@ final class PointeStudioWindowController: NSObject, NSWindowDelegate {
     init(
         controller: MBOsCursorPackController,
         preferences: PointePreferences,
+        dictation: PointeDictationController,
         onPreviewGesture: @escaping (NeonGestureKind, CGPoint) -> Void,
+        onOpenOnboarding: @escaping (PointeOnboardingStep) -> Void,
         onVisibilityChanged: @escaping (Bool) -> Void
     ) {
         self.controller = controller
         self.preferences = preferences
+        self.dictation = dictation
         self.onPreviewGesture = onPreviewGesture
+        self.onOpenOnboarding = onOpenOnboarding
         self.onVisibilityChanged = onVisibilityChanged
         super.init()
 
@@ -65,8 +71,10 @@ final class PointeStudioWindowController: NSObject, NSWindowDelegate {
         let rootView = PointeStudioView(
             controller: controller,
             preferences: preferences,
+            dictation: dictation,
             navigation: navigation,
-            onPreviewGesture: onPreviewGesture
+            onPreviewGesture: onPreviewGesture,
+            onOpenOnboarding: onOpenOnboarding
         )
         let hosting = NSHostingController(rootView: rootView)
 

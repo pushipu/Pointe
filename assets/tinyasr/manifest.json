@@ -1,0 +1,45 @@
+{
+  "version": "20261216-fe093cb",
+  "abiVersion": 9,
+  "upstream": {
+    "repo": "https://github.com/dkaraush/tinyasr",
+    "commit": "fe093cb214523821999dc66caca0a5ba0d87c07e",
+    "license": "GPL-3.0-or-later"
+  },
+  "library": {
+    "name": "libtinyasr.dylib",
+    "installName": "@rpath/libtinyasr.dylib",
+    "architectures": ["arm64", "x86_64"],
+    "requiredSymbols": [
+      "tinyasr_version",
+      "tinyasr_load",
+      "tinyasr_set_para",
+      "tinyasr_free",
+      "tinyasr_lang_count",
+      "tinyasr_lang",
+      "tinyasr_set_threads",
+      "tinyasr_session_new",
+      "tinyasr_session_push",
+      "tinyasr_session_finish",
+      "tinyasr_session_free"
+    ]
+  },
+  "supportFiles": {
+    "silero_vad.onnx": {
+      "sourcePath": "models/silero_vad.onnx.gz",
+      "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "optional": false
+    },
+    "tinypar.tpar": {
+      "sourcePath": "models/tinypar.tpar.gz",
+      "sha256": "0a1d94dd4580a67ba3a38946ff66681e2640bf02e411604410a12b6103896ac9",
+      "optional": true
+    }
+  },
+  "defaultModel": {
+    "id": "en-ru-uk",
+    "fileName": "en-ru-uk.tzf",
+    "sourcePath": "models/en-ru-uk.tzf.gz",
+    "sha256": "78ab8bfdf294829dcc804ec9403283bb9ce4e69483ea59812c49ea5934b7ee69"
+  }
+}

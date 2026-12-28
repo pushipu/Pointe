@@ -290,8 +290,8 @@ struct GalleryView: View {
     private var headerRow: some View {
         HStack(alignment: .center, spacing: 10) {
             Text(L("gallery.title"))
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .tracking(-0.3)
+                .font(.system(size: 21, weight: .semibold))
+                .tracking(-0.35)
                 .lineLimit(1)
                 .help(L("gallery.subtitle"))
             Spacer(minLength: 8)
@@ -395,34 +395,34 @@ struct GalleryView: View {
                         HStack(spacing: 5) {
                             if let icon = filter.systemImage {
                                 Image(systemName: icon)
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(.system(size: 10.5, weight: .medium))
                                     .foregroundStyle(
                                         isSelected
-                                            ? .white
-                                            : (filter == .winterDrop ? PointeTheme.accentCyan : Color.pink)
+                                            ? PointeTheme.primaryActionForeground(scheme)
+                                            : (filter == .favorites ? PointeTheme.favoriteRose : .secondary)
                                     )
                             }
                             Text(filter.title)
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                                 .lineLimit(1)
                             if count > 0 && filter != .all {
                                 Text("\(count)")
-                                    .font(.system(size: 9.5, weight: .bold))
+                                    .font(.system(size: 9.5, weight: .semibold))
                                     .monospacedDigit()
-                                    .padding(.horizontal, 4.5)
-                                    .padding(.vertical, 1)
-                                    .background(
-                                        Capsule().fill(isSelected ? Color.white.opacity(0.24) : PointeTheme.subtleFill(scheme))
+                                    .foregroundStyle(
+                                        isSelected
+                                            ? PointeTheme.primaryActionForeground(scheme).opacity(0.75)
+                                            : .secondary
                                     )
                             }
                         }
-                        .foregroundStyle(isSelected ? .white : .primary.opacity(0.84))
-                        .padding(.horizontal, 9.5)
+                        .foregroundStyle(isSelected ? PointeTheme.primaryActionForeground(scheme) : Color.primary.opacity(0.84))
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background {
                             if isSelected {
                                 Capsule()
-                                    .fill(filter == .winterDrop ? PointeTheme.winterGradient : PointeTheme.studioGradient)
+                                    .fill(PointeTheme.primaryActionFill(scheme))
                                     .matchedGeometryEffect(id: "activeGalleryFilter", in: filterNamespace)
                             } else {
                                 Capsule()
@@ -460,8 +460,7 @@ struct GalleryView: View {
                 sectionHeader(
                     title: L("gallery.section.winterDrop"),
                     subtitle: L("gallery.section.winterDropHint"),
-                    icon: "snowflake",
-                    iconColor: PointeTheme.accentCyan
+                    icon: "snowflake"
                 )
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(BuiltinCursorPacks.winterDrop) { pack in
@@ -472,8 +471,7 @@ struct GalleryView: View {
                 sectionHeader(
                     title: L("gallery.section.collection"),
                     subtitle: nil,
-                    icon: "sparkles",
-                    iconColor: PointeTheme.accentViolet
+                    icon: "square.grid.2x2"
                 )
                 LazyVGrid(columns: columns, spacing: 14) {
                     GallerySystemPackCardView(
@@ -497,8 +495,7 @@ struct GalleryView: View {
                     sectionHeader(
                         title: L("gallery.section.myPacks"),
                         subtitle: nil,
-                        icon: "folder.fill",
-                        iconColor: PointeTheme.accentGold
+                        icon: "folder"
                     )
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(controller.customPacks) { pack in
@@ -606,13 +603,13 @@ struct GalleryView: View {
         )
     }
 
-    private func sectionHeader(title: String, subtitle: String?, icon: String, iconColor: Color) -> some View {
-        HStack(spacing: 8) {
+    private func sectionHeader(title: String, subtitle: String?, icon: String) -> some View {
+        HStack(spacing: 7) {
             Image(systemName: icon)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(iconColor)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
             Text(title)
-                .font(.system(size: 14.5, weight: .bold, design: .rounded))
+                .font(.system(size: 13.5, weight: .semibold))
             if let subtitle {
                 Text("·  \(subtitle)")
                     .font(.system(size: 12))
@@ -703,20 +700,6 @@ private struct GalleryHeroStageView: View {
         return selectedPack
     }
 
-    private var heroAccent: Color {
-        if let pack = heroPack, let c = Color(hex: pack.palette.primary) {
-            return c
-        }
-        return PointeTheme.accentCyan
-    }
-
-    private var heroSecondary: Color {
-        if let pack = heroPack, let c = Color(hex: pack.palette.secondary) {
-            return c
-        }
-        return PointeTheme.accentViolet
-    }
-
     var body: some View {
         let pack = heroPack
         let isWinter = pack.map { BuiltinCursorPacks.isWinterDrop(id: $0.id) } ?? false
@@ -725,21 +708,21 @@ private struct GalleryHeroStageView: View {
 
         VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    // Row 1: pack title + winter badge + size switcher + favorite (fixed height so hover never jumps)
+                    // Row 1: pack title + size switcher + favorite (fixed height so hover never jumps)
                     HStack(alignment: .center, spacing: 8) {
                         Text(pack.map(BuiltinCursorPacks.localizedName(for:)) ?? L("gallery.system.title"))
-                            .font(.system(size: 16.5, weight: .bold, design: .rounded))
+                            .font(.system(size: 16, weight: .semibold))
                             .tracking(-0.2)
                             .lineLimit(1)
                             .truncationMode(.tail)
 
                         if isWinter {
-                            Label(L("badge.winterDrop"), systemImage: "snowflake")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 7.5)
-                                .padding(.vertical, 2.5)
-                                .background(Capsule().fill(PointeTheme.winterGradient))
+                            Text(L("badge.winterDrop"))
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(PointeTheme.subtleFill(scheme)))
                                 .fixedSize(horizontal: true, vertical: false)
                         }
 
@@ -755,10 +738,10 @@ private struct GalleryHeroStageView: View {
                                     onToggleFavorite(pack.id)
                                 } label: {
                                     Image(systemName: fav ? "heart.fill" : "heart")
-                                        .font(.system(size: 12.5, weight: .semibold))
-                                        .foregroundStyle(fav ? Color.pink : Color.secondary)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(fav ? PointeTheme.favoriteRose : Color.secondary)
                                         .frame(width: 28, height: 28)
-                                        .background(Circle().fill(PointeTheme.surfaceFill(scheme, elevated: true)))
+                                        .background(Circle().fill(PointeTheme.subtleFill(scheme)))
                                         .overlay(Circle().strokeBorder(PointeTheme.hairline(scheme), lineWidth: 1))
                                 }
                                 .buttonStyle(PointePressButtonStyle())
@@ -768,7 +751,7 @@ private struct GalleryHeroStageView: View {
                     }
                     .frame(height: 28)
 
-                    // Row 2: single-line summary + compact metadata pills
+                    // Row 2: single-line summary + quiet plain metadata
                     HStack(alignment: .center, spacing: 8) {
                         Text(pack.map(BuiltinCursorPacks.localizedSummary(for:)) ?? L("gallery.system.subtitle"))
                             .font(.system(size: 11.5))
@@ -779,35 +762,11 @@ private struct GalleryHeroStageView: View {
                         Spacer(minLength: 6)
 
                         if let pack {
-                            HStack(spacing: 5) {
-                                if pack.animated {
-                                    Text(L("badge.animated"))
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
-                                        .padding(.horizontal, 6.5)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(PointeTheme.subtleFill(scheme)))
-                                        .fixedSize(horizontal: true, vertical: false)
-                                }
-                                Text(L("badge.rolesCount", pack.glyphs.count))
-                                    .font(.system(size: 10, weight: .medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6.5)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(PointeTheme.subtleFill(scheme)))
-                                    .fixedSize(horizontal: true, vertical: false)
-                                if pack.glyph(for: .arrow)?.raster?.hasOpticalVariants == true {
-                                    Text(L("size.opticalBadge"))
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(PointeTheme.accentCyan)
-                                        .padding(.horizontal, 6.5)
-                                        .padding(.vertical, 2)
-                                        .background(Capsule().fill(PointeTheme.accentCyan.opacity(scheme == .dark ? 0.16 : 0.12)))
-                                        .fixedSize(horizontal: true, vertical: false)
-                                }
-                            }
+                            Text(metadataLine(for: pack))
+                                .font(.system(size: 10.5, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary.opacity(0.8))
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                     .frame(height: 18)
@@ -815,7 +774,7 @@ private struct GalleryHeroStageView: View {
 
                 // Concentric split dark/light 5-role live stage (isolated so 24 fps ticks never rebuild hero header)
                 ZStack {
-                    PointeSplitSwatchBackground(tint: heroAccent)
+                    PointeSplitSwatchBackground()
                     if let pack {
                         let allowAnimation = previewState.hoveredPackID == nil || previewState.isHoverSettled
                         GalleryHeroRolesView(
@@ -840,34 +799,20 @@ private struct GalleryHeroStageView: View {
         .background {
             ZStack {
                 outerShape
-                    .fill(scheme == .dark ? Color(sRGB: 0x10, 0x14, 0x20) : Color(sRGB: 0xF7, 0xF9, 0xFD))
-                    .shadow(color: PointeTheme.shadowColor(scheme, strong: false), radius: 8, y: 3)
-                ZStack {
-                    RadialGradient(
-                        colors: [heroAccent.opacity(scheme == .dark ? 0.28 : 0.18), .clear],
-                        center: .topLeading,
-                        startRadius: 10,
-                        endRadius: 360
-                    )
-                    RadialGradient(
-                        colors: [heroSecondary.opacity(scheme == .dark ? 0.22 : 0.13), .clear],
-                        center: .bottomTrailing,
-                        startRadius: 10,
-                        endRadius: 320
-                    )
-                    SnowfallCanvas(
-                        enabled: isWindowVisible && winterSnowEnabled && (isWinter || forceWinterSnow),
-                        flakeCount: 18,
-                        tint: scheme == .dark ? .white : PointeTheme.accentCyan.opacity(0.85)
-                    )
-                }
+                    .fill(PointeTheme.surfaceFill(scheme, elevated: true))
+                    .shadow(color: PointeTheme.shadowColor(scheme, strong: false), radius: 5, y: 2)
+                SnowfallCanvas(
+                    enabled: isWindowVisible && winterSnowEnabled && (isWinter || forceWinterSnow),
+                    flakeCount: 12,
+                    tint: scheme == .dark ? Color.white.opacity(0.55) : Color.black.opacity(0.20)
+                )
                 .allowsHitTesting(false)
                 .clipShape(outerShape)
             }
         }
         .overlay(
             outerShape
-                .strokeBorder(heroAccent.opacity(scheme == .dark ? 0.34 : 0.26), lineWidth: 1)
+                .strokeBorder(PointeTheme.hairline(scheme, strong: true), lineWidth: 1)
                 .allowsHitTesting(false)
         )
         .fixedSize(horizontal: false, vertical: true)
@@ -880,6 +825,15 @@ private struct GalleryHeroStageView: View {
                   hovered.animated else { return }
             CursorPreviewFrameCache.shared.prewarmPack(hovered, sizeTier: cursorSize, forHover: true)
         }
+    }
+
+    private func metadataLine(for pack: CursorPack) -> String {
+        var parts: [String] = []
+        if pack.animated {
+            parts.append(L("badge.animated"))
+        }
+        parts.append(L("badge.rolesCount", pack.glyphs.count))
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -971,7 +925,7 @@ private struct GallerySystemPackCardView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     if isSelected {
-                        GallerySelectedBadge(color: PointeTheme.accentCyan)
+                        GallerySelectedBadge(scheme: scheme)
                             .padding(6)
                     }
                 }
@@ -1003,16 +957,16 @@ private struct GallerySystemPackCardView: View {
                 RoundedRectangle(cornerRadius: PointeTheme.cardOuterRadius, style: .continuous)
                     .fill(PointeTheme.surfaceFill(scheme, elevated: isSelected || isHovered))
                     .shadow(
-                        color: isSelected ? PointeTheme.accentCyan.opacity(0.20) : PointeTheme.shadowColor(scheme),
-                        radius: isSelected ? 10 : 5,
-                        y: isSelected ? 4 : 2
+                        color: PointeTheme.shadowColor(scheme, strong: isSelected),
+                        radius: isSelected ? 6 : 4,
+                        y: isSelected ? 2 : 1.5
                     )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: PointeTheme.cardOuterRadius, style: .continuous)
                     .strokeBorder(
-                        isSelected ? PointeTheme.accentCyan.opacity(0.85) : PointeTheme.hairline(scheme, strong: isHovered),
-                        lineWidth: isSelected ? 1.8 : 1
+                        isSelected ? PointeTheme.selectedBorder(scheme) : PointeTheme.hairline(scheme, strong: isHovered),
+                        lineWidth: isSelected ? 1.5 : 1
                     )
             )
             .offset(y: isHovered ? -1.5 : 0)
@@ -1045,21 +999,20 @@ private struct GalleryPackCardView: View {
 
     var body: some View {
         let isWinter = BuiltinCursorPacks.isWinterDrop(id: pack.id)
-        let accent = Color(hex: pack.palette.primary) ?? PointeTheme.accentCyan
         // Keep grid cards static (zero TimelineViews inside the ScrollView);
         // the pinned hero stage above animates the active/hovered pack across all 5 roles.
         let actionBadgeFill = scheme == .dark
-            ? Color(sRGB: 0x16, 0x1A, 0x24, opacity: 0.78)
+            ? Color(sRGB: 0x18, 0x18, 0x16, opacity: 0.84)
             : Color.white.opacity(0.92)
         let actionBadgeStroke = scheme == .dark
-            ? Color.white.opacity(0.18)
+            ? Color.white.opacity(0.16)
             : Color.black.opacity(0.10)
 
         ZStack(alignment: .topTrailing) {
             Button(action: onSelect) {
                 VStack(alignment: .leading, spacing: 9) {
                     ZStack {
-                        PointeSplitSwatchBackground(tint: isSelected ? accent : nil)
+                        PointeSplitSwatchBackground()
                         cardSpritesRow(phase: CursorPreviewFrameCache.idlePhase(for: pack))
                     }
                     .frame(height: 68)
@@ -1077,12 +1030,12 @@ private struct GalleryPackCardView: View {
                                 .lineLimit(1)
                             if isWinter {
                                 Image(systemName: "snowflake")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(PointeTheme.accentCyan)
+                                    .font(.system(size: 9.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 2)
                             if isSelected {
-                                GallerySelectedBadge(color: accent)
+                                GallerySelectedBadge(scheme: scheme)
                             }
                         }
                         Text(BuiltinCursorPacks.localizedSummary(for: pack))
@@ -1101,30 +1054,29 @@ private struct GalleryPackCardView: View {
                     RoundedRectangle(cornerRadius: PointeTheme.cardOuterRadius, style: .continuous)
                         .fill(PointeTheme.surfaceFill(scheme, elevated: isSelected || isHovered))
                         .shadow(
-                            color: isSelected ? accent.opacity(0.22) : PointeTheme.shadowColor(scheme),
-                            radius: isSelected ? 10 : 5,
-                            y: isSelected ? 4 : 2
+                            color: PointeTheme.shadowColor(scheme, strong: isSelected),
+                            radius: isSelected ? 6 : 4,
+                            y: isSelected ? 2 : 1.5
                         )
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: PointeTheme.cardOuterRadius, style: .continuous)
                         .strokeBorder(
-                            isSelected ? accent.opacity(0.88) : PointeTheme.hairline(scheme, strong: isHovered),
-                            lineWidth: isSelected ? 1.8 : 1
+                            isSelected ? PointeTheme.selectedBorder(scheme) : PointeTheme.hairline(scheme, strong: isHovered),
+                            lineWidth: isSelected ? 1.5 : 1
                         )
                 )
                 .offset(y: isHovered ? -1.5 : 0)
             }
             .buttonStyle(PointePressButtonStyle())
 
-            // Floating favorite & delete controls (kept mounted without `.ultraThinMaterial` or `.blur`
-            // so hovering across cards never spawns CABackdropLayer or CAGaussianBlur passes).
+            // Floating favorite & delete controls
             HStack(spacing: 4) {
                 if isCustom {
                     Button(action: onRequestDelete) {
                         Image(systemName: "trash")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(.red)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(PointeTheme.statusRed(scheme))
                             .frame(width: 24, height: 24)
                             .background(Circle().fill(actionBadgeFill))
                             .overlay(Circle().strokeBorder(actionBadgeStroke, lineWidth: 0.75))
@@ -1136,8 +1088,8 @@ private struct GalleryPackCardView: View {
                 }
                 Button(action: onToggleFavorite) {
                     Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(isFavorite ? Color.pink : (scheme == .dark ? Color.white.opacity(0.88) : Color.black.opacity(0.68)))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(isFavorite ? PointeTheme.favoriteRose : (scheme == .dark ? Color.white.opacity(0.84) : Color.black.opacity(0.64)))
                         .frame(width: 24, height: 24)
                         .background(Circle().fill(actionBadgeFill))
                         .overlay(Circle().strokeBorder(actionBadgeStroke, lineWidth: 0.75))
@@ -1181,12 +1133,12 @@ private struct GalleryPackCardView: View {
 }
 
 private struct GallerySelectedBadge: View {
-    let color: Color
+    let scheme: ColorScheme
 
     var body: some View {
         Image(systemName: "checkmark.circle.fill")
-            .font(.system(size: 15, weight: .semibold))
+            .font(.system(size: 14.5, weight: .semibold))
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, color)
+            .foregroundStyle(PointeTheme.primaryActionForeground(scheme), PointeTheme.primaryActionFill(scheme))
     }
 }

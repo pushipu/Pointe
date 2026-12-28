@@ -3,11 +3,12 @@ import PointeCore
 import ServiceManagement
 import SwiftUI
 
-/// Application settings: startup, 14-language selector (with live RTL), theme, safety, and about/support.
+/// Application settings: startup, 14-language selector, theme, onboarding, cursor restore, and about.
 struct SettingsView: View {
     @ObservedObject var controller: MBOsCursorPackController
     @ObservedObject var preferences: PointePreferences
     @ObservedObject private var localization = AppLocalization.shared
+    var onOpenOnboarding: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var scheme
     @Namespace private var appearanceNamespace
@@ -16,12 +17,12 @@ struct SettingsView: View {
     @State private var launchAtLoginNote: String?
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
                 headerRow
                 generalCard
                 appearanceCard
@@ -29,34 +30,29 @@ struct SettingsView: View {
                 aboutCard
             }
             .padding(.horizontal, 26)
-            .padding(.top, 20)
+            .padding(.top, 18)
             .padding(.bottom, 30)
         }
         .onAppear(perform: refreshLaunchAtLoginState)
     }
 
     private var headerRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(L("settings.title"))
-                .font(.system(size: 26, weight: .bold, design: .rounded))
-                .tracking(-0.4)
-            Text(L("settings.subtitle"))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-        }
+        Text(L("settings.title"))
+            .font(.system(size: 23, weight: .semibold))
+            .tracking(-0.35)
     }
 
     private var generalCard: some View {
         PointeGlassCard {
             VStack(alignment: .leading, spacing: 14) {
-                sectionTitle(L("settings.section.general"))
+                PointeSectionTitle(text: L("settings.section.general"))
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 12) {
-                        rowIcon("power.circle", .green)
+                        PointeRowIcon(systemName: "power")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L("settings.launchAtLogin.title"))
-                                .font(.system(size: 13.5, weight: .semibold))
+                                .font(.system(size: 13.5, weight: .medium))
                             Text(L("settings.launchAtLogin.subtitle"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(.secondary)
@@ -72,18 +68,18 @@ struct SettingsView: View {
                     if let launchAtLoginNote {
                         Text(launchAtLoginNote)
                             .font(.system(size: 11.5))
-                            .foregroundStyle(.orange)
-                            .padding(.leading, 40)
+                            .foregroundStyle(PointeTheme.statusAmber(scheme))
+                            .padding(.leading, 34)
                     }
                 }
 
                 Divider().opacity(0.4)
 
                 HStack(spacing: 12) {
-                    rowIcon("dock.rectangle", PointeTheme.accentCyan)
+                    PointeRowIcon(systemName: "dock.rectangle")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("settings.dock.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(L("settings.dock.subtitle"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -98,14 +94,9 @@ struct SettingsView: View {
                 Divider().opacity(0.4)
 
                 HStack(spacing: 12) {
-                    rowIcon("globe", PointeTheme.accentViolet)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("settings.language.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
-                        Text(L("settings.language.subtitle"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
+                    PointeRowIcon(systemName: "globe")
+                    Text(L("settings.language.title"))
+                        .font(.system(size: 13.5, weight: .medium))
                     Spacer(minLength: 10)
                     Picker("", selection: $preferences.languageChoice) {
                         Text(L("settings.language.system")).tag(AppLanguageChoice.system)
@@ -117,6 +108,23 @@ struct SettingsView: View {
                     .labelsHidden()
                     .frame(width: 196)
                 }
+
+                if let onOpenOnboarding {
+                    Divider().opacity(0.4)
+
+                    HStack(spacing: 12) {
+                        PointeRowIcon(systemName: "hand.wave")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("settings.onboarding.title"))
+                                .font(.system(size: 13.5, weight: .medium))
+                            Text(L("settings.onboarding.subtitle"))
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 10)
+                        PointePillButton(title: L("settings.onboarding.action"), compact: true, action: onOpenOnboarding)
+                    }
+                }
             }
         }
     }
@@ -124,13 +132,13 @@ struct SettingsView: View {
     private var appearanceCard: some View {
         PointeGlassCard {
             VStack(alignment: .leading, spacing: 14) {
-                sectionTitle(L("settings.section.appearance"))
+                PointeSectionTitle(text: L("settings.section.appearance"))
 
                 HStack(spacing: 12) {
-                    rowIcon("arrow.up.left.and.arrow.down.right", PointeTheme.accentCyan)
+                    PointeRowIcon(systemName: "arrow.up.left.and.arrow.down.right")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("size.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(L("size.subtitle"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -144,14 +152,9 @@ struct SettingsView: View {
                 Divider().opacity(0.4)
 
                 HStack(spacing: 12) {
-                    rowIcon("circle.lefthalf.filled", PointeTheme.accentGold)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("settings.appearance.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
-                        Text(L("settings.appearance.subtitle"))
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
+                    PointeRowIcon(systemName: "circle.lefthalf.filled")
+                    Text(L("settings.appearance.title"))
+                        .font(.system(size: 13.5, weight: .medium))
                     Spacer(minLength: 10)
                     HStack(spacing: 3) {
                         ForEach(PointeAppearanceChoice.allCases) { item in
@@ -162,7 +165,7 @@ struct SettingsView: View {
                                 }
                             } label: {
                                 Text(appearanceLabel(item))
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
                                     .foregroundStyle(selected ? .primary : .secondary)
                                     .padding(.horizontal, 11)
                                     .padding(.vertical, 5)
@@ -185,10 +188,10 @@ struct SettingsView: View {
                 Divider().opacity(0.4)
 
                 HStack(spacing: 12) {
-                    rowIcon("snowflake", PointeTheme.accentCyan)
+                    PointeRowIcon(systemName: "snowflake")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("settings.snow.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(L("settings.snow.subtitle"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -213,19 +216,19 @@ struct SettingsView: View {
     private var safetyCard: some View {
         PointeGlassCard {
             VStack(alignment: .leading, spacing: 14) {
-                sectionTitle(L("settings.section.safety"))
+                PointeSectionTitle(text: L("settings.section.safety"))
 
                 HStack(spacing: 12) {
-                    rowIcon("arrow.uturn.backward.circle", .orange)
+                    PointeRowIcon(systemName: "arrow.uturn.backward")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("settings.safety.restore.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(L("settings.safety.restore.subtitle"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 10)
-                    PointePillButton(title: L("action.reset"), systemImage: "arrow.counterclockwise") {
+                    PointePillButton(title: L("action.reset"), systemImage: "arrow.counterclockwise", compact: true) {
                         controller.forceRestoreSystemCursors()
                     }
                 }
@@ -233,16 +236,16 @@ struct SettingsView: View {
                 Divider().opacity(0.4)
 
                 HStack(spacing: 12) {
-                    rowIcon("folder", .blue)
+                    PointeRowIcon(systemName: "folder")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("settings.safety.folder.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(L("settings.safety.folder.subtitle"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 10)
-                    PointePillButton(title: L("action.openFolder"), systemImage: "arrow.up.forward.square") {
+                    PointePillButton(title: L("action.openFolder"), systemImage: "arrow.up.forward.square", compact: true) {
                         let dir = MBOsCursorPackApplier.defaultCursorPacksDirectory
                         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                         NSWorkspace.shared.open(dir)
@@ -253,14 +256,14 @@ struct SettingsView: View {
     }
 
     private var aboutCard: some View {
-        PointeGlassCard(elevated: true) {
+        PointeGlassCard {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 16) {
-                    PointeAppIconView(size: 62)
-                    VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 14) {
+                    PointeAppIconView(size: 52)
+                    VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(L("app.name"))
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .font(.system(size: 17, weight: .semibold))
                             Text(L("settings.about.version", appVersion))
                                 .font(.system(size: 12, weight: .medium))
                                 .monospacedDigit()
@@ -270,10 +273,11 @@ struct SettingsView: View {
                             .font(.system(size: 12.5))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(L("settings.about.packsLoaded", BuiltinCursorPacks.all.count, controller.customPacks.count))
-                            .font(.system(size: 11.5, weight: .medium))
+                        Text("\(L("settings.about.packsLoaded", BuiltinCursorPacks.all.count, controller.customPacks.count)) · \(L("settings.about.licenseLine"))")
+                            .font(.system(size: 11))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondary.opacity(0.85))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                 }
@@ -281,9 +285,9 @@ struct SettingsView: View {
                 Divider().opacity(0.4)
 
                 HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(L("settings.support.title"))
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .medium))
                         Text(L("settings.support.subtitle"))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -292,14 +296,14 @@ struct SettingsView: View {
                     Spacer(minLength: 10)
                     HStack(spacing: 8) {
                         if let donateURL = PointeLinks.donateURL {
-                            PointePillButton(title: L("settings.support.title"), systemImage: "heart.fill", prominent: true, accent: .pink) {
+                            PointePillButton(title: L("settings.support.title"), systemImage: "heart.fill", prominent: true, compact: true) {
                                 NSWorkspace.shared.open(donateURL)
                             }
                         } else {
-                            PointePillButton(title: L("settings.support.donate"), systemImage: "heart.fill", disabled: true) {}
+                            PointePillButton(title: L("settings.support.donate"), systemImage: "heart", disabled: true, compact: true) {}
                         }
                         if let repoURL = PointeLinks.repositoryURL {
-                            PointePillButton(title: L("settings.support.github"), systemImage: "arrow.up.right", prominent: PointeLinks.donateURL == nil) {
+                            PointePillButton(title: L("settings.support.github"), systemImage: "arrow.up.right", prominent: PointeLinks.donateURL == nil, compact: true) {
                                 NSWorkspace.shared.open(repoURL)
                             }
                         }
@@ -307,21 +311,6 @@ struct SettingsView: View {
                 }
             }
         }
-    }
-
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .textCase(.uppercase)
-    }
-
-    private func rowIcon(_ name: String, _ tint: Color) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: 28, height: 28)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(scheme == .dark ? 0.20 : 0.14)))
     }
 
     private func refreshLaunchAtLoginState() {

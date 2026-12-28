@@ -13,59 +13,77 @@ enum PointeTheme {
     static let cardPadding: CGFloat = 8
     static let cardInnerRadius: CGFloat = 8
 
-    static let sectionOuterRadius: CGFloat = 18
+    static let sectionOuterRadius: CGFloat = 14
     static let sectionPadding: CGFloat = 14
-    static let sectionInnerRadius: CGFloat = 10
+    static let sectionInnerRadius: CGFloat = 9
 
-    static let accentCyan = Color(sRGB: 0x38, 0xBD, 0xF8)
-    static let accentViolet = Color(sRGB: 0x8B, 0x5C, 0xF6)
-    static let accentGold = Color(sRGB: 0xF6, 0xD3, 0x65)
-    static let accentIce = Color(sRGB: 0x7C, 0xE8, 0xFF)
+    /// Quiet semantic colors — used strictly for real status signals, never decorative rainbow chrome.
+    static func statusGreen(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(sRGB: 0x3A, 0xB8, 0x76) : Color(sRGB: 0x1D, 0x8A, 0x4E)
+    }
 
-    static let studioGradient = LinearGradient(
-        colors: [accentCyan, accentViolet],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static func statusAmber(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(sRGB: 0xE5, 0x99, 0x34) : Color(sRGB: 0xC4, 0x6A, 0x0B)
+    }
 
-    static let winterGradient = LinearGradient(
-        colors: [Color(sRGB: 0x5E, 0xD9, 0xFF), Color(sRGB: 0x81, 0x8C, 0xF8), Color(sRGB: 0xF6, 0xD3, 0x65)],
-        startPoint: .leading,
-        endPoint: .trailing
-    )
+    static func statusRed(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(sRGB: 0xE5, 0x53, 0x4B) : Color(sRGB: 0xCE, 0x2C, 0x31)
+    }
+
+    static let favoriteRose = Color(sRGB: 0xD9, 0x4B, 0x64)
 
     static func windowBackground(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(sRGB: 0x0F, 0x11, 0x18) : Color(sRGB: 0xF3, 0xF5, 0xF9)
+        scheme == .dark ? Color(sRGB: 0x14, 0x14, 0x13) : Color(sRGB: 0xF4, 0xF3, 0xEF)
     }
 
     static func sidebarBackground(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(sRGB: 0x14, 0x17, 0x20) : Color(sRGB: 0xE9, 0xED, 0xF5)
+        scheme == .dark ? Color(sRGB: 0x1A, 0x1A, 0x18) : Color(sRGB: 0xEC, 0xEA, 0xE4)
     }
 
     static func surfaceFill(_ scheme: ColorScheme, elevated: Bool = false) -> Color {
         if scheme == .dark {
-            return elevated ? Color(sRGB: 0x1F, 0x24, 0x32) : Color(sRGB: 0x17, 0x1B, 0x26)
+            return elevated ? Color(sRGB: 0x24, 0x24, 0x22) : Color(sRGB: 0x1C, 0x1C, 0x1A)
         }
-        return elevated ? Color.white : Color(sRGB: 0xFA, 0xFB, 0xFE)
+        return elevated ? Color.white : Color(sRGB: 0xFC, 0xFB, 0xF8)
+    }
+
+    static func specimenTrayFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(sRGB: 0x15, 0x15, 0x14) : Color(sRGB: 0xE8, 0xE6, 0xE0)
     }
 
     static func subtleFill(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045)
     }
 
+    static func sidebarSelectionFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.075)
+    }
+
+    static func primaryActionFill(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(sRGB: 0xF2, 0xF0, 0xEA) : Color(sRGB: 0x1A, 0x1A, 0x18)
+    }
+
+    static func primaryActionForeground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(sRGB: 0x14, 0x14, 0x13) : Color(sRGB: 0xFA, 0xF9, 0xF6)
+    }
+
+    static func selectedBorder(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color.white.opacity(0.56) : Color.black.opacity(0.56)
+    }
+
     /// Pure monochrome 1px hairline outline — pure white in dark mode, pure black in light mode.
     static func hairline(_ scheme: ColorScheme, strong: Bool = false) -> Color {
         if scheme == .dark {
-            return Color.white.opacity(strong ? 0.18 : 0.10)
+            return Color.white.opacity(strong ? 0.16 : 0.09)
         }
         return Color.black.opacity(strong ? 0.14 : 0.08)
     }
 
     static func shadowColor(_ scheme: ColorScheme, strong: Bool = false) -> Color {
         if scheme == .dark {
-            return Color.black.opacity(strong ? 0.42 : 0.24)
+            return Color.black.opacity(strong ? 0.38 : 0.20)
         }
-        return Color.black.opacity(strong ? 0.12 : 0.06)
+        return Color.black.opacity(strong ? 0.10 : 0.05)
     }
 
     static let snappySpring = Animation.spring(response: 0.28, dampingFraction: 0.82)
@@ -147,38 +165,35 @@ struct PointePillButton: View {
     }
 
     private var foregroundColor: Color {
-        if prominent || destructive { return .white }
+        if destructive { return .white }
+        if prominent {
+            return accent != nil ? .white : PointeTheme.primaryActionForeground(scheme)
+        }
         return .primary
     }
 
     @ViewBuilder
     private var backgroundShape: some View {
         if destructive {
-            Capsule().fill(Color.red.opacity(hovered ? 0.94 : 0.85))
+            Capsule().fill(PointeTheme.statusRed(scheme).opacity(hovered ? 0.96 : 0.88))
         } else if prominent {
-            let shadowColor = (accent ?? PointeTheme.accentViolet).opacity(0.24)
             if let accent {
-                Capsule()
-                    .fill(accent.opacity(hovered ? 0.98 : 0.88))
-                    .shadow(color: shadowColor, radius: 6, y: 2)
+                Capsule().fill(accent.opacity(hovered ? 0.96 : 0.88))
             } else {
-                Capsule()
-                    .fill(PointeTheme.studioGradient)
-                    .opacity(hovered ? 1.0 : 0.92)
-                    .shadow(color: shadowColor, radius: 6, y: 2)
+                Capsule().fill(PointeTheme.primaryActionFill(scheme).opacity(hovered ? 0.92 : 1.0))
             }
         } else {
             Capsule().fill(
                 scheme == .dark
-                    ? Color.white.opacity(hovered ? 0.13 : 0.08)
-                    : Color.black.opacity(hovered ? 0.09 : 0.055)
+                    ? Color.white.opacity(hovered ? 0.11 : 0.07)
+                    : Color.black.opacity(hovered ? 0.08 : 0.045)
             )
         }
     }
 
     private var borderColor: Color {
         if prominent || destructive {
-            return Color.white.opacity(0.22)
+            return .clear
         }
         return PointeTheme.hairline(scheme, strong: hovered)
     }
@@ -208,8 +223,33 @@ struct PointeMorphIcon: View {
     }
 }
 
-/// Elevated studio card with top sheen, hairline border, and a shape-backed shadow
-/// (avoids nested `CABackdropLayer` materials and offscreen content-shadow rasterization).
+/// Clean monochrome SF Symbol icon for settings rows (zero decorative colored badges).
+struct PointeRowIcon: View {
+    let systemName: String
+    var tint: Color? = nil
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: 14.5, weight: .regular))
+            .foregroundStyle(tint ?? Color.secondary)
+            .frame(width: 22, height: 22, alignment: .center)
+    }
+}
+
+/// Quiet uppercase section label used consistently across Studio cards.
+struct PointeSectionTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.4)
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+    }
+}
+
+/// Matte neutral studio card with crisp 1px hairline border and subtle contact shadow.
 struct PointeGlassCard<Content: View>: View {
     var padding: CGFloat = PointeTheme.sectionPadding
     var cornerRadius: CGFloat = PointeTheme.sectionOuterRadius
@@ -222,23 +262,11 @@ struct PointeGlassCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .padding(padding)
-            .background {
-                ZStack {
-                    shape
-                        .fill(PointeTheme.surfaceFill(scheme, elevated: elevated))
-                        .shadow(color: PointeTheme.shadowColor(scheme, strong: false), radius: 8, y: 3)
-                    if scheme == .dark {
-                        shape
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(elevated ? 0.055 : 0.038), .clear],
-                                    startPoint: .top,
-                                    endPoint: UnitPoint(x: 0.5, y: 0.35)
-                                )
-                            )
-                    }
-                }
-            }
+            .background(
+                shape
+                    .fill(PointeTheme.surfaceFill(scheme, elevated: elevated))
+                    .shadow(color: PointeTheme.shadowColor(scheme, strong: false), radius: 4, y: 1.5)
+            )
             .overlay(
                 shape
                     .strokeBorder(PointeTheme.hairline(scheme, strong: elevated && scheme == .dark), lineWidth: 1)
@@ -261,14 +289,10 @@ struct PointeAppIconView: View {
                     .aspectRatio(contentMode: .fill)
             } else {
                 ZStack {
-                    LinearGradient(
-                        colors: [Color(sRGB: 0x0B, 0x10, 0x20), Color(sRGB: 0x1B, 0x19, 0x42)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+                    Color(sRGB: 0x16, 0x16, 0x15)
                     Image(systemName: "cursorarrow.rays")
-                        .font(.system(size: size * 0.48, weight: .semibold))
-                        .foregroundStyle(PointeTheme.winterGradient)
+                        .font(.system(size: size * 0.48, weight: .medium))
+                        .foregroundStyle(Color(sRGB: 0xF2, 0xF0, 0xEA))
                 }
             }
         }
