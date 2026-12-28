@@ -22,8 +22,37 @@ public struct NeonTrailPanelAnchor: Equatable {
            hypot(origin.x - existing.x, origin.y - existing.y) <= Self.recenterRadius {
             return existing
         }
-        currentCenter = origin
-        return origin
+        // Snap to integral points so `NSPanel.setFrameOrigin` never silently rounds away
+        // fractional emitter-centroid offsets and triggers redundant full-buffer redraws.
+        let snapped = CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
+        currentCenter = snapped
+        return snapped
+    }
+
+    /// Computes an integral-origin square panel frame around `center`, clamped to `screenFrame`
+    /// along each axis that fits `panelSize` so the overlay never straddles multi-display seams.
+    public static func panelFrame(
+        forCenter center: CGPoint,
+        in screenFrame: CGRect?,
+        panelSize: CGFloat = NeonTrailPanelAnchor.panelSize
+    ) -> CGRect {
+        let size = max(1, panelSize.rounded())
+        let safeX = center.x.isFinite ? center.x : 0
+        let safeY = center.y.isFinite ? center.y : 0
+        var originX = (safeX - size * 0.5).rounded()
+        var originY = (safeY - size * 0.5).rounded()
+
+        if let sf = screenFrame,
+           [sf.minX, sf.minY, sf.width, sf.height].allSatisfy(\.isFinite),
+           sf.width > 0, sf.height > 0 {
+            if sf.width >= size {
+                originX = min(max(originX, ceil(sf.minX)), floor(sf.maxX - size))
+            }
+            if sf.height >= size {
+                originY = min(max(originY, ceil(sf.minY)), floor(sf.maxY - size))
+            }
+        }
+        return CGRect(x: originX, y: originY, width: size, height: size)
     }
 }
 

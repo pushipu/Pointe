@@ -341,3 +341,55 @@ public struct NeonShakeLocator: Equatable {
         }
     }
 }
+
+/// Pure screen-space layout math for stationary Shake-to-Locate wave panels.
+/// Hosting anchored rings in immobile panels decoupled from the moving cursor trail panel
+/// prevents vigorous horizontal/vertical shaking from slicing collapsing rings at a panel edge.
+public enum NeonShakeWavePanelLayout {
+    /// Maximum visible outer radius of a converging wave (`maxWaveRadius 195 + bandWidth 24 +
+    /// wake/filament bloom + safety feather`).
+    public static let maxWaveVisualRadius: CGFloat = 276
+
+    /// Square stationary panel side (`680 pt`, half-extent `340 pt`), leaving `64 pt` of clear
+    /// margin around `maxWaveVisualRadius` on every side so nearby follow-up pings can share
+    /// the same stationary panel without ever moving or clipping.
+    public static let panelSize: CGFloat = 680
+
+    /// Computes a stationary integral-origin panel frame on `screenFrame` that covers the entire
+    /// on-screen extent of a wave anchored at `anchor` without straddling display seams.
+    public static func panelFrame(forAnchor anchor: CGPoint, in screenFrame: CGRect?) -> CGRect {
+        NeonTrailPanelAnchor.panelFrame(forCenter: anchor, in: screenFrame, panelSize: panelSize)
+    }
+
+    /// Returns `true` when `frame` strictly covers the full visible extent of a wave anchored
+    /// at `anchor` within `screenFrame`, allowing follow-up pings to share an immobile panel.
+    public static func panelFrame(
+        _ frame: CGRect,
+        containsVisibleWaveAt anchor: CGPoint,
+        in screenFrame: CGRect?
+    ) -> Bool {
+        guard anchor.x.isFinite, anchor.y.isFinite,
+              !frame.isNull, !frame.isEmpty,
+              [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite) else {
+            return false
+        }
+        let extent = maxWaveVisualRadius
+        let fullBox = CGRect(
+            x: anchor.x - extent,
+            y: anchor.y - extent,
+            width: extent * 2,
+            height: extent * 2
+        )
+        let requiredBox: CGRect
+        if let sf = screenFrame,
+           [sf.minX, sf.minY, sf.width, sf.height].allSatisfy(\.isFinite),
+           sf.width > 0, sf.height > 0 {
+            let clipped = fullBox.intersection(sf)
+            guard !clipped.isNull, clipped.width > 0, clipped.height > 0 else { return false }
+            requiredBox = clipped
+        } else {
+            requiredBox = fullBox
+        }
+        return frame.contains(requiredBox)
+    }
+}

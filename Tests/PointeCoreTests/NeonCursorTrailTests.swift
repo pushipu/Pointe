@@ -239,6 +239,40 @@ final class NeonCursorTrailTests: XCTestCase {
         XCTAssertEqual(anchor.center(for: CGPoint(x: -400, y: 200)), CGPoint(x: -400, y: 200))
     }
 
+    func testTrailPanelAnchorSnapsFractionalCoordinatesAndClampsInsideMultiDisplayFrames() {
+        var anchor = NeonTrailPanelAnchor()
+        let snapped = anchor.center(for: CGPoint(x: 1234.73, y: 602.18))
+        XCTAssertEqual(snapped, CGPoint(x: 1235, y: 602),
+                       "Fractional emitter offsets must snap to integral centers so setFrameOrigin never churns")
+        // Small motion inside recenterRadius keeps the exact integral center.
+        XCTAssertEqual(anchor.center(for: CGPoint(x: 1270.4, y: 630.9)), snapped)
+
+        // Primary 4K display (0..2560 x 0..1440): near left/right seams clamps strictly inside display.
+        let primary = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+        let leftFrame = NeonTrailPanelAnchor.panelFrame(forCenter: CGPoint(x: 120, y: 720), in: primary)
+        XCTAssertTrue(primary.contains(leftFrame), "Left-edge trail panel must stay on primary display: \(leftFrame)")
+        XCTAssertEqual(leftFrame.minX, 0)
+        XCTAssertEqual(leftFrame.minX.rounded(), leftFrame.minX)
+        XCTAssertEqual(leftFrame.minY.rounded(), leftFrame.minY)
+
+        let rightFrame = NeonTrailPanelAnchor.panelFrame(forCenter: CGPoint(x: 2490, y: 720), in: primary)
+        XCTAssertTrue(primary.contains(rightFrame), "Right-edge trail panel must not straddle adjacent display: \(rightFrame)")
+        XCTAssertEqual(rightFrame.maxX, 2560)
+
+        // Negative-origin portrait external monitor (-1440..-0 x -460..2100).
+        let externalLeft = CGRect(x: -1440, y: -460, width: 1440, height: 2560)
+        let extFrame = NeonTrailPanelAnchor.panelFrame(forCenter: CGPoint(x: -30, y: 500), in: externalLeft)
+        XCTAssertTrue(externalLeft.contains(extFrame), "External portrait panel must clamp inside negative-origin screen: \(extFrame)")
+        XCTAssertEqual(extFrame.maxX, 0)
+
+        // Compact 13" display (1280x800, height < 960): clamps X cleanly without invalidating Y.
+        let compact = CGRect(x: 0, y: 0, width: 1280, height: 800)
+        let compactFrame = NeonTrailPanelAnchor.panelFrame(forCenter: CGPoint(x: 100, y: 400), in: compact)
+        XCTAssertEqual(compactFrame.minX, 0)
+        XCTAssertEqual(compactFrame.width, NeonTrailPanelAnchor.panelSize)
+        XCTAssertEqual(compactFrame.height, NeonTrailPanelAnchor.panelSize)
+    }
+
     private func spanLength(_ points: [NeonCursorTrail.RenderPoint]) -> CGFloat {
         guard points.count >= 2 else { return 0 }
         var total: CGFloat = 0

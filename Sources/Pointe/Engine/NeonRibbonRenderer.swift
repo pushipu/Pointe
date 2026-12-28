@@ -603,12 +603,12 @@ enum CursorView {
 
         var rawLayerBounds = CGRect.null
         for wave in waves {
-            let pad = wave.radius + 118
+            let pad = wave.radius + 124
             let rect = CGRect(x: wave.center.x - pad, y: wave.center.y - pad, width: pad * 2, height: pad * 2)
             rawLayerBounds = rawLayerBounds.isNull ? rect : rawLayerBounds.union(rect)
         }
         let clipBounds = context.boundingBoxOfClipPath
-        let layerBounds = clipBounds.isNull ? rawLayerBounds : rawLayerBounds.intersection(clipBounds.insetBy(dx: -4, dy: -4))
+        let layerBounds = clipBounds.isNull ? rawLayerBounds : rawLayerBounds.intersection(clipBounds.insetBy(dx: -24, dy: -24))
         guard !layerBounds.isNull, layerBounds.width > 0.5, layerBounds.height > 0.5 else { return }
 
         context.saveGState()

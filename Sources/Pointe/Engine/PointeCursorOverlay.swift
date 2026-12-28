@@ -28,6 +28,7 @@ final class PointeCursorOverlay {
     private var lightFlashes = NeonLightFlashEmitter()
     private var gestureRecognizer = NeonGestureRecognizer()
     private let neonEffects = MBNeonEffectOverlay()
+    private let shakeWaveOverlay = MBNeonShakeWaveOverlay()
     private let windowTrailOverlay = MBNeonWindowTrailOverlay()
     private let screenCaptureObserver = MBScreenCaptureObserver()
 
@@ -170,6 +171,7 @@ final class PointeCursorOverlay {
         }
         let sharing: NSWindow.SharingType = preferences.showInScreenRecordings ? .readOnly : .none
         trailPanel?.sharingType = sharing
+        shakeWaveOverlay.refreshSharingType(sharing)
         neonEffects.refreshSharingType()
         windowTrailOverlay.refreshSharingType()
 
@@ -178,7 +180,10 @@ final class PointeCursorOverlay {
         } else {
             if !preferences.trailEnabled { neonTrail.reset() }
             if !preferences.flashesAndSparksEnabled { lightFlashes.reset() }
-            if !preferences.shakeLocatorEnabled { shakeLocator.reset() }
+            if !preferences.shakeLocatorEnabled {
+                shakeLocator.reset()
+                shakeWaveOverlay.cancelAll()
+            }
             if !preferences.gesturesEnabled {
                 gestureRecognizer.reset()
                 neonEffects.cancelAll()
@@ -274,6 +279,7 @@ final class PointeCursorOverlay {
         lightFlashes.reset()
         gestureRecognizer.reset()
         neonEffects.cancelAll()
+        shakeWaveOverlay.cancelAll()
         windowTrailOverlay.reset()
         hideTrailPanel()
         setDisplayLinkActive(false, on: nil)
@@ -286,6 +292,7 @@ final class PointeCursorOverlay {
         neonTrail.reset()
         shakeLocator.reset()
         lightFlashes.reset()
+        shakeWaveOverlay.cancelAll()
         hideTrailPanel()
     }
 
@@ -313,6 +320,7 @@ final class PointeCursorOverlay {
         let next = MBCursorTrailAppearance.make(for: pack)
         trailAppearance = next
         trailView.trailAppearance = next
+        shakeWaveOverlay.trailAppearance = next
         neonEffects.trailAppearance = next
         windowTrailOverlay.trailAppearance = next
         if trailPanel?.isVisible == true {
@@ -341,6 +349,7 @@ final class PointeCursorOverlay {
     private func privateOverlayWindowNumbers() -> Set<Int> {
         var ids = Set<Int>()
         if let n = trailPanel?.windowNumber, n > 0 { ids.insert(n) }
+        for n in shakeWaveOverlay.ownWindowNumbers() where n > 0 { ids.insert(n) }
         for n in windowTrailOverlay.ownWindowNumbers() where n > 0 { ids.insert(n) }
         return ids
     }
@@ -528,42 +537,62 @@ final class PointeCursorOverlay {
         }
     }
 
-    private func renderTrail(origin: CGPoint, activeEdge: [CGPoint], timestamp: TimeInterval, displayNow: Bool) {
-        let hasActiveWaves = preferences.shakeLocatorEnabled && !shakeLocator.activeWaves(at: timestamp).isEmpty
+    private func renderTrail(
+        origin: CGPoint,
+        activeEdge: [CGPoint],
+        screenFrame: CGRect,
+        timestamp: TimeInterval,
+        displayNow: Bool
+    ) {
+        let hueShift = CGFloat((1 - cos(timestamp * 2 * .pi / 9)) / 2)
+        let intensity = min(1.0, CGFloat(preferences.trailIntensity))
+        let sharing: NSWindow.SharingType = preferences.showInScreenRecordings ? .readOnly : .none
+
+        let worldWaves = preferences.shakeLocatorEnabled ? shakeLocator.activeWaves(at: timestamp) : []
+        shakeWaveOverlay.update(
+            waves: worldWaves,
+            screenFrameForPoint: { [weak self] pt in
+                self?.screen(at: pt)?.frame ?? screenFrame
+            },
+            phase: timestamp,
+            hueShift: hueShift,
+            visibility: intensity,
+            sharingType: sharing,
+            runtimeAllowed: runtimeAllowed,
+            reducedMotion: reducedMotion
+        )
+
         let hasDynamicLight = preferences.flashesAndSparksEnabled && !lightFlashes.isEmpty
         let hasTrail = preferences.trailEnabled && !neonTrail.isEmpty
 
-        if !hasTrail && !hasActiveWaves && !hasDynamicLight {
+        if !hasTrail && !hasDynamicLight {
             if trailPanel?.isVisible == true { hideTrailPanel() }
             return
         }
 
-        let trailCenter = trailAnchor.center(for: origin)
-        let waves = hasActiveWaves ? shakeLocator.activeWaves(relativeTo: trailCenter, at: timestamp) : []
+        let rawTrailCenter = trailAnchor.center(for: origin)
+        let trailFrame = NeonTrailPanelAnchor.panelFrame(forCenter: rawTrailCenter, in: screenFrame)
+        let trailCenter = CGPoint(x: trailFrame.midX, y: trailFrame.midY)
         let renderedNodes = hasTrail ? neonTrail.renderPoints(relativeTo: trailCenter, now: timestamp) : []
         let flashes = hasDynamicLight ? lightFlashes.activeFlashes(relativeTo: trailCenter, now: timestamp) : []
         let sparks = hasDynamicLight ? lightFlashes.activeSparks(relativeTo: trailCenter, now: timestamp) : []
 
-        guard renderedNodes.count >= 2 || !waves.isEmpty || !flashes.isEmpty || !sparks.isEmpty else {
+        guard renderedNodes.count >= 2 || !flashes.isEmpty || !sparks.isEmpty else {
             if trailPanel?.isVisible == true { hideTrailPanel() }
             return
         }
 
-        let panelSide = NeonTrailPanelAnchor.panelSize
         if trailPanel == nil {
-            let panel = makeTrailPanel(size: CGSize(width: panelSide, height: panelSide))
+            let panel = makeTrailPanel(size: trailFrame.size)
             panel.contentView = trailView
             trailPanel = panel
         }
-        trailPanel?.sharingType = preferences.showInScreenRecordings ? .readOnly : .none
+        trailPanel?.sharingType = sharing
 
-        let trailOrigin = CGPoint(x: trailCenter.x - panelSide / 2, y: trailCenter.y - panelSide / 2)
-        let hueShift = CGFloat((1 - cos(timestamp * 2 * .pi / 9)) / 2)
-        let intensity = CGFloat(preferences.trailIntensity)
         let headOffset = CGPoint(x: origin.x - trailCenter.x, y: origin.y - trailCenter.y)
         let wasHidden = trailPanel?.isVisible != true
-        let panelMoved = trailPanel?.frame.origin != trailOrigin
-        if panelMoved { trailPanel?.setFrameOrigin(trailOrigin) }
+        let panelMoved = trailPanel?.frame.origin != trailFrame.origin
+        if panelMoved { trailPanel?.setFrameOrigin(trailFrame.origin) }
 
         let hull = CursorView.silhouetteHull(for: currentRole, pack: activeVisualPack, sizeTier: preferences.cursorSize)
         trailView.update(
@@ -571,19 +600,19 @@ final class PointeCursorOverlay {
             headOffset: headOffset,
             currentEdge: activeEdge,
             silhouetteHull: hull,
-            locatorWaves: waves,
+            locatorWaves: [],
             flashes: flashes,
             sparks: sparks,
             phase: timestamp,
             hueShift: hueShift,
-            visibility: min(1.0, intensity),
+            visibility: intensity,
             panelMoved: panelMoved || wasHidden
         )
 
         if wasHidden {
             trailPanel?.orderFrontRegardless()
         }
-        if displayNow {
+        if displayNow || panelMoved || wasHidden {
             trailView.displayIfNeeded()
         }
     }
@@ -613,6 +642,7 @@ final class PointeCursorOverlay {
         CATransaction.setDisableActions(true)
         hideTrailPanel()
         neonEffects.cancelAll()
+        shakeWaveOverlay.cancelAll()
         windowTrailOverlay.reset()
         CATransaction.commit()
         CATransaction.flush()
@@ -678,7 +708,7 @@ final class PointeCursorOverlay {
         }
         cursorSuppressed = false
 
-        let hadTrail = !neonTrail.isEmpty || trailPanel?.isVisible == true
+        let hadTrail = !neonTrail.isEmpty || trailPanel?.isVisible == true || shakeWaveOverlay.activePanelCount > 0
         let hadWindowTrail = windowTrailOverlay.isActive
         let leftButtonDown = (NSEvent.pressedMouseButtons & 1) != 0
 
@@ -721,12 +751,18 @@ final class PointeCursorOverlay {
         let hasLight = preferences.flashesAndSparksEnabled && !lightFlashes.isEmpty
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        renderTrail(origin: origin, activeEdge: activeEdge, timestamp: timestamp, displayNow: false)
+        renderTrail(
+            origin: origin,
+            activeEdge: activeEdge,
+            screenFrame: screen.frame,
+            timestamp: timestamp,
+            displayNow: false
+        )
         CATransaction.commit()
 
         let needsDisplayLink = !neonTrail.isEmpty || hadTrail || hasLight
             || windowTrailOverlay.isTracking || windowTrailOverlay.isActive || hadWindowTrail
-            || shakeLocator.isActive
+            || shakeLocator.isActive || shakeWaveOverlay.activePanelCount > 0
         if needsDisplayLink {
             setDisplayLinkActive(true, on: screen)
             setPollTimerActive(false)

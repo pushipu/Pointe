@@ -4,6 +4,12 @@ All notable changes to **Pointe** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-28
+
+### Fixed
+- **Stationary Shake-to-Locate wave panels (no more vertical clipping during vigorous shakes):** Moved world-anchored converging radar rings out of the cursor-following trail panel (`960 × 960`) into dedicated immobile `680 × 680` anchor panels (`MBNeonShakeWaveOverlay`) clamped strictly inside the active display, so rapid horizontal shaking and multi-monitor seams can never slice collapsing rings across a moving panel edge.
+- **Zero-churn integral trail panel anchoring & frame sync:** Snapped `NeonTrailPanelAnchor` centers to integral points (eliminating redundant per-frame `setFrameOrigin` IPC and full-buffer redraws caused by fractional cursor centroid offsets), clamped the trail panel to the active display frame, flushed rare recenter transitions synchronously inside the same `CATransaction`, and widened the filament bloom clip margin in `drawConvergingWaves`.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

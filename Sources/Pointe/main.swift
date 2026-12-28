@@ -767,6 +767,7 @@ if CommandLine.arguments.contains("--check-standalone") {
         MBCursorPackRenderer.verifyInvariants()
         MBCursorTrailAppearance.verifyInvariants()
         MBNeonEffectOverlay.verifyIsolation()
+        MBNeonShakeWaveOverlay.verifyIsolation()
         MBNeonWindowTrailOverlay.verifyIsolation()
         MBOsCursorPackApplier.verifyIsolation()
         PointeGzipDecompressor.verifyInvariants()

@@ -235,4 +235,54 @@ final class NeonShakeLocatorTests: XCTestCase {
         XCTAssertGreaterThan(newest?.center.x ?? 0, 880,
                              "Follow-up shake at a new spot must anchor new waves at the updated coordinate")
     }
+
+    func testStationaryWavePanelLayoutCoversAnchoredWavesWithoutClippingUnderWideHorizontalShake() {
+        let primary = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+        let externalLeft = CGRect(x: -1440, y: -460, width: 1440, height: 2560)
+
+        // Burst anchored at center of primary display.
+        let burstAnchor = CGPoint(x: 1280.4, y: 720.6)
+        let panelA = NeonShakeWavePanelLayout.panelFrame(forAnchor: burstAnchor, in: primary)
+        XCTAssertEqual(panelA.width, NeonShakeWavePanelLayout.panelSize)
+        XCTAssertEqual(panelA.height, NeonShakeWavePanelLayout.panelSize)
+        XCTAssertEqual(panelA.minX.rounded(), panelA.minX)
+        XCTAssertEqual(panelA.minY.rounded(), panelA.minY)
+        XCTAssertTrue(primary.contains(panelA))
+        XCTAssertTrue(
+            NeonShakeWavePanelLayout.panelFrame(panelA, containsVisibleWaveAt: burstAnchor, in: primary),
+            "Stationary wave panel must strictly contain its full outer wake radius"
+        )
+
+        // Nearby follow-up ping (+50 pt drift) shares the exact same immobile panel with zero clipping.
+        let nearbyAnchor = CGPoint(x: 1330, y: 735)
+        XCTAssertTrue(
+            NeonShakeWavePanelLayout.panelFrame(panelA, containsVisibleWaveAt: nearbyAnchor, in: primary),
+            "Follow-up ping within safe margin should reuse existing stationary panel"
+        )
+
+        // Wide horizontal drift (+180 pt) exceeds panelA's safe margin -> requires a new stationary panel
+        // rather than slicing the ring at panelA's vertical border.
+        let farAnchor = CGPoint(x: 1460, y: 720)
+        XCTAssertFalse(
+            NeonShakeWavePanelLayout.panelFrame(panelA, containsVisibleWaveAt: farAnchor, in: primary),
+            "Drifted follow-up wave must not be stuffed into an out-of-range panel where a vertical edge would slice it"
+        )
+        let panelB = NeonShakeWavePanelLayout.panelFrame(forAnchor: farAnchor, in: primary)
+        XCTAssertTrue(NeonShakeWavePanelLayout.panelFrame(panelB, containsVisibleWaveAt: farAnchor, in: primary))
+
+        // Edge-clamped anchor near multi-monitor seam (x = 18 on 0..2560) stays strictly on primary display
+        // while keeping 100% of the on-screen wave unclipped.
+        let seamAnchor = CGPoint(x: 18, y: 720)
+        let seamPanel = NeonShakeWavePanelLayout.panelFrame(forAnchor: seamAnchor, in: primary)
+        XCTAssertTrue(primary.contains(seamPanel), "Edge shake panel must never straddle multi-monitor seam: \(seamPanel)")
+        XCTAssertEqual(seamPanel.minX, 0)
+        XCTAssertTrue(NeonShakeWavePanelLayout.panelFrame(seamPanel, containsVisibleWaveAt: seamAnchor, in: primary))
+
+        // Negative-origin portrait external monitor near its right seam (x = -15).
+        let extSeamAnchor = CGPoint(x: -15, y: 800)
+        let extPanel = NeonShakeWavePanelLayout.panelFrame(forAnchor: extSeamAnchor, in: externalLeft)
+        XCTAssertTrue(externalLeft.contains(extPanel), "External shake panel must clamp inside negative-origin screen: \(extPanel)")
+        XCTAssertEqual(extPanel.maxX, 0)
+        XCTAssertTrue(NeonShakeWavePanelLayout.panelFrame(extPanel, containsVisibleWaveAt: extSeamAnchor, in: externalLeft))
+    }
 }
